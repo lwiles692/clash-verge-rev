@@ -98,6 +98,12 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             cmd::get_unlock_items,
             cmd::check_media_unlock,
             cmd::check_media_unlock_item,
+            cmd::list_skins,
+            cmd::apply_skin,
+            cmd::save_custom_skin,
+            cmd::delete_custom_skin,
+            cmd::import_skin_file,
+            cmd::export_skin_file,
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Throw)
         .typ::<crate::core::notify::notification::VergeEventPayloads>()

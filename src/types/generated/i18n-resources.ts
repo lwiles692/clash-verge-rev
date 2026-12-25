@@ -774,6 +774,7 @@ export interface TranslationResources {
               language: string
               layoutSetting: string
               misc: string
+              skinCenter: string
               startPage: string
               startupScript: string
               themeMode: string
@@ -831,6 +832,116 @@ export interface TranslationResources {
               hoverNavigator: string
               hoverNavigatorDelay: string
             }
+          }
+          skin: {
+            actions: {
+              applied: string
+              apply: string
+              applying: string
+              delete: string
+              duplicate: string
+              edit: string
+              editCss: string
+              export: string
+              import: string
+              new: string
+              retry: string
+            }
+            badges: {
+              active: string
+              builtin: string
+              custom: string
+            }
+            builtinSkins: {
+              classic: {
+                description: string
+                name: string
+              }
+              coolSlate: {
+                description: string
+                name: string
+              }
+              warmPaper: {
+                description: string
+                name: string
+              }
+            }
+            confirmDelete: {
+              activeMessage: string
+              message: string
+              title: string
+            }
+            editor: {
+              dialogs: {
+                editCssTitle: string
+              }
+              placeholders: {
+                fontFamily: string
+                id: string
+                sidebarWidth: string
+              }
+              titleEdit: string
+              titleNew: string
+              validation: {
+                cardRadius: string
+                duplicateId: string
+                invalidColor: string
+                invalidId: string
+                nameRequired: string
+                sidebarWidth: string
+              }
+            }
+            empty: {
+              custom: string
+            }
+            errors: {
+              loadFailed: string
+            }
+            fields: {
+              author: string
+              backgroundColor: string
+              cardRadius: string
+              customCss: string
+              description: string
+              dividerColor: string
+              errorColor: string
+              fontFamily: string
+              id: string
+              infoColor: string
+              name: string
+              primaryColor: string
+              primaryText: string
+              scrollerColor: string
+              secondaryColor: string
+              secondaryText: string
+              selectionColor: string
+              sidebarColor: string
+              sidebarWidth: string
+              successColor: string
+              surfaceColor: string
+              version: string
+              warningColor: string
+              windowBorderColor: string
+            }
+            hints: {
+              themeBase: string
+            }
+            notifications: {
+              applied: string
+              deleted: string
+              exported: string
+              imported: string
+              saved: string
+            }
+            palette: {
+              dark: string
+              light: string
+            }
+            sections: {
+              builtin: string
+              custom: string
+            }
+            title: string
           }
           theme: {
             actions: {

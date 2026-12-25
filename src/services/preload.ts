@@ -5,8 +5,10 @@ import {
   resolveLanguage,
   resolveSupportedLanguage,
 } from './i18n'
+import { type SkinPackage, listSkins } from './skin'
 
 let vergeConfigCache: IVergeConfig | null | undefined
+let skinsCache: SkinPackage[] | null | undefined
 
 const detectSystemTheme = (): 'light' | 'dark' => {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
@@ -45,6 +47,12 @@ export const setPreloadConfig = (config: IVergeConfig | null) => {
 
 export const getPreloadConfig = () => vergeConfigCache
 
+export const setPreloadSkins = (skins: SkinPackage[] | null) => {
+  skinsCache = skins
+}
+
+export const getPreloadSkins = () => skinsCache
+
 const preloadConfig = async () => {
   try {
     const config = await getVergeConfig()
@@ -57,8 +65,20 @@ const preloadConfig = async () => {
   }
 }
 
+const preloadSkins = async () => {
+  try {
+    const skins = await listSkins()
+    setPreloadSkins(skins)
+    return skins
+  } catch (error) {
+    console.warn('[preload.ts] Failed to read skins:', error)
+    setPreloadSkins(null)
+    return null
+  }
+}
+
 export const preloadAppData = async () => {
-  const config = await preloadConfig()
+  const [config] = await Promise.all([preloadConfig(), preloadSkins()])
   const initialLanguage =
     resolveSupportedLanguage(config?.language ?? undefined) ??
     getCachedLanguage() ??

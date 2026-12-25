@@ -12,7 +12,7 @@ import {
 export const useVerge = () => {
   const initialVergeConfig = getPreloadConfig()
 
-  const { data: verge } = useQuery({
+  const { data: verge, error } = useQuery({
     queryKey: ['getVergeConfig'],
     queryFn: async () => {
       const config = await getVergeConfig()
@@ -49,6 +49,7 @@ export const useVerge = () => {
 
   return {
     verge,
+    isVergeLoading: verge === undefined && !error,
     mutateVerge,
     patchVerge,
   }

@@ -16,6 +16,7 @@ import type {
   ProfileSelection,
   ProfilePatch,
   ProfileCreate,
+  SkinPackage,
 } from './bindings'
 
 export type {
@@ -510,4 +511,31 @@ export async function checkMediaUnlock(onComplete: Channel<UnlockItem>) {
 
 export async function checkMediaUnlockItem(name: string) {
   return commands.checkMediaUnlockItem(name)
+}
+
+export async function listSkins(): Promise<SkinPackage[]> {
+  return commands.listSkins()
+}
+
+export async function applySkin(id: string): Promise<SkinPackage> {
+  return commands.applySkin(id)
+}
+
+export async function saveCustomSkin(
+  skin: SkinPackage,
+  allowOverwrite: boolean,
+): Promise<SkinPackage> {
+  return commands.saveCustomSkin(skin, allowOverwrite)
+}
+
+export async function deleteCustomSkin(id: string): Promise<void> {
+  await commands.deleteCustomSkin(id)
+}
+
+export async function importSkinFile(path: string): Promise<SkinPackage> {
+  return commands.importSkinFile(path)
+}
+
+export async function exportSkinFile(id: string, path: string): Promise<void> {
+  await commands.exportSkinFile(id, path)
 }

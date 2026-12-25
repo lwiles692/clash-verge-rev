@@ -95,6 +95,8 @@ pub struct IVerge {
     pub proxy_host: Option<String>,
 
     pub theme_setting: Option<IVergeTheme>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_skin: Option<String>,
     pub web_ui_list: Option<Vec<String>>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -478,6 +480,7 @@ impl IVerge {
         patch_opt_field!(self, patch, pac_file_content);
         patch_opt_field!(self, patch, proxy_host);
         patch_opt_field!(self, patch, theme_setting);
+        patch_opt_field!(self, patch, active_skin);
         patch_opt_field!(self, patch, web_ui_list);
         patch_opt_field!(self, patch, clash_core);
         patch_opt_field!(self, patch, hotkeys);

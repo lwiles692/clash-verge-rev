@@ -76,13 +76,12 @@ const OS = getSystem()
 const Layout = () => {
   const mode = useThemeMode()
   const isDark = mode !== 'light'
-  const { theme } = useCustomTheme()
+  const { theme, themeReady } = useCustomTheme()
   const { verge } = useVerge()
   const { language } = verge ?? {}
   const navCollapsed = verge?.collapse_navbar ?? false
   const { switchLanguage } = useI18n()
   const navigate = useNavigate()
-  const themeReady = useMemo(() => Boolean(theme), [theme])
   const { decorated } = useWindowDecorations()
 
   const customTitlebar = useMemo(

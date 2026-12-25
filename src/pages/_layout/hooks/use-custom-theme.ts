@@ -6,26 +6,14 @@ import {
 import { Theme as TauriOsTheme } from '@tauri-apps/api/window'
 import { useEffect, useMemo } from 'react'
 
+import { isHexColor, resolveSkinTheme } from '@/features/skin/theme-resolver'
+import { useSkins } from '@/hooks/use-skins'
 import { useVerge } from '@/hooks/use-verge'
 import { defaultDarkTheme, defaultTheme } from '@/pages/_theme'
+import { DEFAULT_SKIN_ID } from '@/services/skin'
 import { useSetThemeMode, useThemeMode } from '@/services/states'
 import getSystem from '@/utils/get-system'
 
-const CSS_INJECTION_SCOPE_ROOT = '[data-css-injection-root]'
-const CSS_INJECTION_SCOPE_LIMIT =
-  ':is(.monaco-editor .view-lines, .monaco-editor .view-line, .monaco-editor .margin, .monaco-editor .margin-view-overlays, .monaco-editor .view-overlays, .monaco-editor [class^="mtk"], .monaco-editor [class*=" mtk"])'
-const TOP_LEVEL_AT_RULES = [
-  '@charset',
-  '@import',
-  '@namespace',
-  '@font-face',
-  '@keyframes',
-  '@counter-style',
-  '@page',
-  '@property',
-  '@font-feature-values',
-  '@color-profile',
-]
 let cssScopeSupport: boolean | null = null
 
 const canUseCssScope = () => {
@@ -44,33 +32,24 @@ const canUseCssScope = () => {
   return cssScopeSupport
 }
 
-const wrapCssInjectionWithScope = (css?: string) => {
-  if (!css?.trim()) {
-    return ''
-  }
-  const lowerCss = css.toLowerCase()
-  const hasTopLevelOnlyRule = TOP_LEVEL_AT_RULES.some((rule) =>
-    lowerCss.includes(rule),
-  )
-  if (hasTopLevelOnlyRule) {
-    return null
-  }
-  const scopeRoot = CSS_INJECTION_SCOPE_ROOT
-  const scopeLimit = `${CSS_INJECTION_SCOPE_LIMIT} > *`
-  const scopedBlock = `@scope (${scopeRoot}) to (${scopeLimit}) {
-${css}
-}`
-  return scopedBlock
-}
-
 export const useCustomTheme = () => {
   const appWindow: WebviewWindow = useMemo(() => getCurrentWebviewWindow(), [])
-  const { verge } = useVerge()
+  const { verge, isVergeLoading } = useVerge()
+  const { activeSkin, isLoading: skinsLoading } = useSkins()
   const { theme_mode, theme_setting } = verge ?? {}
   const mode = useThemeMode()
   const setMode = useSetThemeMode()
   const userBackgroundImage = theme_setting?.background_image || ''
   const hasUserBackground = !!userBackgroundImage
+  const resolvedSkin = useMemo(
+    () => resolveSkinTheme(activeSkin, mode, theme_setting, canUseCssScope()),
+    [activeSkin, mode, theme_setting],
+  )
+  const resolvedBackgroundColor = resolvedSkin.muiBackgroundDefault
+  const waitingForConfig = isVergeLoading
+  const waitingForSkin = Boolean(
+    verge?.active_skin && verge.active_skin !== DEFAULT_SKIN_ID && skinsLoading,
+  )
 
   useEffect(() => {
     if (theme_mode === 'light' || theme_mode === 'dark') {
@@ -137,13 +116,31 @@ export const useCustomTheme = () => {
         console.error(`Failed to set window theme to ${mode}:`, err)
       })
     }
-    if (getSystem() === 'macos' && mode) {
-      const background = mode === 'light' ? defaultTheme : defaultDarkTheme
-      appWindow.setBackgroundColor(background.background_color).catch((err) => {
+    if (
+      getSystem() === 'macos' &&
+      mode &&
+      !waitingForConfig &&
+      !waitingForSkin
+    ) {
+      const fallbackBackground =
+        mode === 'light'
+          ? defaultTheme.background_color
+          : defaultDarkTheme.background_color
+      const backgroundColor = isHexColor(resolvedBackgroundColor)
+        ? resolvedBackgroundColor
+        : fallbackBackground
+      appWindow.setBackgroundColor(backgroundColor).catch((err) => {
         console.error('Failed to set window background:', err)
       })
     }
-  }, [mode, appWindow, theme_mode])
+  }, [
+    mode,
+    appWindow,
+    theme_mode,
+    resolvedBackgroundColor,
+    waitingForConfig,
+    waitingForSkin,
+  ])
 
   const theme = useMemo(() => {
     const setting = theme_setting || {}
@@ -157,26 +154,24 @@ export const useCustomTheme = () => {
         },
         palette: {
           mode,
-          primary: { main: setting.primary_color || dt.primary_color },
-          secondary: { main: setting.secondary_color || dt.secondary_color },
-          info: { main: setting.info_color || dt.info_color },
-          error: { main: setting.error_color || dt.error_color },
-          warning: { main: setting.warning_color || dt.warning_color },
-          success: { main: setting.success_color || dt.success_color },
+          primary: { main: resolvedSkin.palette.primary_color },
+          secondary: { main: resolvedSkin.palette.secondary_color },
+          info: { main: resolvedSkin.palette.info_color },
+          error: { main: resolvedSkin.palette.error_color },
+          warning: { main: resolvedSkin.palette.warning_color },
+          success: { main: resolvedSkin.palette.success_color },
           text: {
-            primary: setting.primary_text || dt.primary_text,
-            secondary: setting.secondary_text || dt.secondary_text,
+            primary: resolvedSkin.palette.primary_text,
+            secondary: resolvedSkin.palette.secondary_text,
           },
           background: {
-            paper: dt.background_color,
-            default: dt.background_color,
+            paper: resolvedSkin.muiBackgroundPaper,
+            default: resolvedSkin.muiBackgroundDefault,
           },
         },
         shadows: Array(25).fill('none') as Shadows,
         typography: {
-          fontFamily: setting.font_family
-            ? `${setting.font_family}, ${dt.font_family}`
-            : dt.font_family,
+          fontFamily: resolvedSkin.fontFamily,
         },
       })
     } catch (e) {
@@ -205,31 +200,14 @@ export const useCustomTheme = () => {
 
     const rootEle = document.documentElement
     if (rootEle) {
-      const backgroundColor = mode === 'light' ? '#ECECEC' : dt.background_color
-      const selectColor = mode === 'light' ? '#f5f5f5' : '#3E3E3E'
-      const scrollColor = mode === 'light' ? '#90939980' : '#555555'
-      const dividerColor =
-        mode === 'light' ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.06)'
-      rootEle.style.setProperty('--divider-color', dividerColor)
-      rootEle.style.setProperty('--background-color', backgroundColor)
-      rootEle.style.setProperty('--selection-color', selectColor)
-      rootEle.style.setProperty('--scroller-color', scrollColor)
+      rootEle.setAttribute('data-skin', resolvedSkin.skinId)
+      for (const [name, value] of Object.entries(resolvedSkin.cssVariables)) {
+        rootEle.style.setProperty(name, value)
+      }
       rootEle.style.setProperty('--primary-main', muiTheme.palette.primary.main)
       rootEle.style.setProperty(
         '--background-color-alpha',
         alpha(muiTheme.palette.primary.main, 0.1),
-      )
-      rootEle.style.setProperty(
-        '--window-border-color',
-        mode === 'light' ? '#cccccc' : '#1E1E1E',
-      )
-      rootEle.style.setProperty(
-        '--scrollbar-bg',
-        mode === 'light' ? '#f1f1f1' : '#2E303D',
-      )
-      rootEle.style.setProperty(
-        '--scrollbar-thumb',
-        mode === 'light' ? '#c1c1c1' : '#555555',
       )
       rootEle.style.setProperty(
         '--user-background-image',
@@ -248,20 +226,7 @@ export const useCustomTheme = () => {
       rootEle.setAttribute('data-css-injection-root', 'true')
     }
 
-    let styleElement = document.querySelector('style#verge-theme')
-    if (!styleElement) {
-      styleElement = document.createElement('style')
-      styleElement.id = 'verge-theme'
-      document.head.appendChild(styleElement!)
-    }
-
-    if (styleElement) {
-      let scopedCss: string | null = null
-      if (canUseCssScope() && setting.css_injection) {
-        scopedCss = wrapCssInjectionWithScope(setting.css_injection)
-      }
-      const effectiveInjectedCss = scopedCss ?? setting.css_injection ?? ''
-      const globalStyles = `
+    const globalStyles = `
         /* 修复滚动条样式 */
         ::-webkit-scrollbar {
           width: 8px;
@@ -278,7 +243,7 @@ export const useCustomTheme = () => {
 
         /* 背景图处理 */
         body {
-          font-family: ${dt.font_family};
+          font-family: ${resolvedSkin.fontFamily};
           background-color: var(--background-color);
           ${
             hasUserBackground
@@ -301,7 +266,7 @@ export const useCustomTheme = () => {
 
         /* 确保模态框和对话框也使用暗色主题 */
         .MuiDialog-paper {
-          background-color: ${mode === 'light' ? '#ffffff' : '#2E303D'} !important;
+          background-color: ${resolvedSkin.dialogBackground} !important;
         }
 
         /* 移除可能的白色点或线条 */
@@ -311,11 +276,27 @@ export const useCustomTheme = () => {
         }
       `
 
-      styleElement.innerHTML = effectiveInjectedCss + globalStyles
+    const setStyle = (id: string, css: string) => {
+      let element = document.querySelector<HTMLStyleElement>(`style#${id}`)
+      if (!element) {
+        element = document.createElement('style')
+        element.id = id
+      }
+      element.textContent = css
+      document.head.appendChild(element)
     }
+    setStyle('verge-skin-css', resolvedSkin.skinCss)
+    setStyle('verge-theme-user-css', resolvedSkin.userCss)
+    setStyle('verge-theme', globalStyles)
 
     return muiTheme
-  }, [mode, theme_setting, userBackgroundImage, hasUserBackground])
+  }, [
+    mode,
+    resolvedSkin,
+    theme_setting,
+    userBackgroundImage,
+    hasUserBackground,
+  ])
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -331,5 +312,8 @@ export const useCustomTheme = () => {
     return () => clearTimeout(id)
   }, [theme.palette.primary.main, theme.palette.primary.dark])
 
-  return { theme }
+  return {
+    theme,
+    themeReady: Boolean(theme) && !waitingForConfig && !waitingForSkin,
+  }
 }

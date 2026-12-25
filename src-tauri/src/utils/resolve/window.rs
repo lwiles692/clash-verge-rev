@@ -3,15 +3,17 @@ use tauri::utils::config::Color;
 use tauri::webview::PageLoadEvent;
 use tauri::{Theme, WebviewWindow};
 
-use crate::{config::Config, core::handle, utils::resolve::window_script::build_window_initial_script};
+use crate::{
+    config::Config,
+    core::{handle, skin},
+    utils::resolve::window_script::build_window_initial_script,
+};
 #[cfg(target_os = "macos")]
 use clash_verge_logging::logging;
 use clash_verge_logging::{Type, logging_error};
 
 const DARK_BACKGROUND_COLOR: Color = Color(46, 48, 61, 255); // #2E303D
 const LIGHT_BACKGROUND_COLOR: Color = Color(245, 245, 245, 255); // #F5F5F5
-const DARK_BACKGROUND_HEX: &str = "#2E303D";
-const LIGHT_BACKGROUND_HEX: &str = "#F5F5F5";
 
 const DEFAULT_WIDTH: f64 = 940.0;
 const DEFAULT_HEIGHT: f64 = 700.0;
@@ -68,13 +70,23 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
         _ => !matches!(detect_system_theme().ok(), Some(SystemTheme::Light)),
     };
 
+    let active_skin = latest.active_skin.as_deref().map(str::to_owned);
+    let (light_bg_hex, dark_bg_hex) =
+        tokio::task::spawn_blocking(move || skin::resolve_skin_backgrounds(active_skin.as_deref()))
+            .await
+            .map_err(|error| format!("failed to resolve skin background: {error}"))?;
+    let dark_bg_color =
+        skin::parse_hex_rgb(&dark_bg_hex).map_or(DARK_BACKGROUND_COLOR, |(r, g, b)| Color(r, g, b, 255));
+    let light_bg_color =
+        skin::parse_hex_rgb(&light_bg_hex).map_or(LIGHT_BACKGROUND_COLOR, |(r, g, b)| Color(r, g, b, 255));
+
     let background_color = if prefers_dark_background {
-        DARK_BACKGROUND_COLOR
+        dark_bg_color
     } else {
-        LIGHT_BACKGROUND_COLOR
+        light_bg_color
     };
 
-    let initial_script = build_window_initial_script(initial_theme_mode, DARK_BACKGROUND_HEX, LIGHT_BACKGROUND_HEX);
+    let initial_script = build_window_initial_script(initial_theme_mode, &dark_bg_hex, &light_bg_hex);
 
     let mut builder = tauri::WebviewWindowBuilder::new(app_handle, "main", tauri::WebviewUrl::App(start_page.into()))
         .title("Clash Verge")

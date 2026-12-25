@@ -55,6 +55,10 @@ pub fn app_icons_dir() -> Result<PathBuf> {
     Ok(app_home_dir()?.join("icons"))
 }
 
+pub fn app_skins_dir() -> Result<PathBuf> {
+    Ok(app_home_dir()?.join("skins"))
+}
+
 pub fn find_target_icons(target: &str) -> Result<Option<String>> {
     let icons_dir = app_icons_dir()?;
     let icon_path = fs::read_dir(&icons_dir)?

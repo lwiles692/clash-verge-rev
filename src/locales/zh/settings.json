@@ -175,6 +175,7 @@
           "copyEnvType": "复制环境变量类型",
           "startPage": "启动页面",
           "startupScript": "启动脚本",
+          "skinCenter": "皮肤中心",
           "themeSetting": "主题设置",
           "layoutSetting": "界面设置",
           "misc": "杂项设置",
@@ -207,6 +208,116 @@
           "exit": "退出",
           "exportDiagnostics": "导出诊断信息",
           "vergeVersion": "Verge 版本"
+        }
+      },
+      "skin": {
+        "title": "皮肤中心",
+        "sections": {
+          "builtin": "内置皮肤",
+          "custom": "自定义皮肤"
+        },
+        "badges": {
+          "builtin": "内置",
+          "custom": "自定义",
+          "active": "当前使用中"
+        },
+        "actions": {
+          "new": "新建皮肤",
+          "import": "导入皮肤",
+          "apply": "应用",
+          "applied": "已启用",
+          "duplicate": "复制为自定义",
+          "edit": "编辑",
+          "export": "导出",
+          "delete": "删除",
+          "editCss": "编辑 CSS",
+          "applying": "切换中",
+          "retry": "重试"
+        },
+        "hints": {
+          "themeBase": "激活皮肤作为外观基底，原有「主题设置」中的自定义项会作为局部微调叠加在其之上。"
+        },
+        "empty": {
+          "custom": "还没有自定义皮肤，可复制内置皮肤或导入 JSON 皮肤包。"
+        },
+        "builtinSkins": {
+          "classic": {
+            "name": "默认经典",
+            "description": "Clash Verge Rev 默认外观"
+          },
+          "warmPaper": {
+            "name": "暖纸柔光",
+            "description": "温暖米白底色、柔和圆角卡片与舒适对比度"
+          },
+          "coolSlate": {
+            "name": "清灰精密",
+            "description": "浅色清爽石板灰表面，深色深邃石墨质感"
+          }
+        },
+        "fields": {
+          "id": "皮肤 ID",
+          "name": "名称",
+          "description": "简介",
+          "author": "作者",
+          "version": "版本",
+          "cardRadius": "卡片圆角",
+          "sidebarWidth": "侧栏宽度",
+          "fontFamily": "字体",
+          "customCss": "自定义 CSS",
+          "primaryColor": "主色",
+          "secondaryColor": "辅色",
+          "primaryText": "主文本色",
+          "secondaryText": "次文本色",
+          "infoColor": "信息色",
+          "errorColor": "错误色",
+          "warningColor": "警告色",
+          "successColor": "成功色",
+          "backgroundColor": "背景色",
+          "surfaceColor": "卡片表面色",
+          "sidebarColor": "侧栏色",
+          "dividerColor": "分割线色",
+          "selectionColor": "选中色",
+          "scrollerColor": "滚动条色",
+          "windowBorderColor": "窗口边框色"
+        },
+        "palette": {
+          "light": "浅色",
+          "dark": "深色"
+        },
+        "editor": {
+          "titleNew": "新建自定义皮肤",
+          "titleEdit": "编辑自定义皮肤",
+          "dialogs": {
+            "editCssTitle": "编辑皮肤 CSS"
+          },
+          "placeholders": {
+            "id": "小写字母、数字、- 和 _",
+            "sidebarWidth": "自动",
+            "fontFamily": "系统默认"
+          },
+          "validation": {
+            "invalidId": "皮肤 ID 需以小写字母或数字开头，仅可包含小写字母、数字、- 和 _。",
+            "duplicateId": "皮肤 ID 已存在。",
+            "nameRequired": "请填写名称。",
+            "cardRadius": "卡片圆角需为 0 到 32 之间的整数。",
+            "sidebarWidth": "侧栏宽度需为 160 到 320 之间的整数。",
+            "invalidColor": "颜色需使用 hex（#RRGGBB）、rgb()/rgba() 或 hsl()/hsla() 格式。"
+          }
+        },
+        "confirmDelete": {
+          "title": "删除自定义皮肤",
+          "message": "确定删除「{{name}}」吗？此操作无法撤销。",
+          "activeMessage": "确定删除「{{name}}」吗？该皮肤正在使用中，删除后将自动回退到默认经典。"
+        },
+        "notifications": {
+          "applied": "皮肤已应用。",
+          "saved": "皮肤已保存。",
+          "deleted": "皮肤已删除。",
+          "imported": "皮肤已导入。",
+          "exported": "皮肤已导出。"
+        },
+        "errors": {
+          "loadFailed": "加载皮肤失败。"
         }
       },
       "theme": {

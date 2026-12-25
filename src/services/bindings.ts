@@ -192,6 +192,20 @@ export const commands = {
     }),
   checkMediaUnlockItem: (name: string) =>
     __TAURI_INVOKE<UnlockItem_Serialize>('check_media_unlock_item', { name }),
+  listSkins: () => __TAURI_INVOKE<SkinPackage_Serialize[]>('list_skins'),
+  applySkin: (id: string) =>
+    __TAURI_INVOKE<SkinPackage_Serialize>('apply_skin', { id }),
+  saveCustomSkin: (skin: SkinPackage_Deserialize, allowOverwrite: boolean) =>
+    __TAURI_INVOKE<SkinPackage_Serialize>('save_custom_skin', {
+      skin,
+      allowOverwrite,
+    }),
+  deleteCustomSkin: (id: string) =>
+    __TAURI_INVOKE<null>('delete_custom_skin', { id }),
+  importSkinFile: (path: string) =>
+    __TAURI_INVOKE<SkinPackage_Serialize>('import_skin_file', { path }),
+  exportSkinFile: (id: string, path: string) =>
+    __TAURI_INVOKE<null>('export_skin_file', { id, path }),
 }
 
 /* Types */
@@ -423,6 +437,7 @@ export type IVerge_Deserialize = {
   pac_file_content?: string | null
   proxy_host?: string | null
   theme_setting?: IVergeTheme_Deserialize | null
+  active_skin?: string | null
   web_ui_list?: string[] | null
   clash_core?: string | null
   /**  format: {func},{key} */
@@ -510,6 +525,7 @@ export type IVerge_Serialize = {
   pac_file_content: string | null
   proxy_host: string | null
   theme_setting: IVergeTheme_Serialize | null
+  active_skin?: string
   web_ui_list: string[] | null
   clash_core?: string
   /**  format: {func},{key} */
@@ -1073,6 +1089,70 @@ export type SidecarFailureSnapshot_Deserialize = {
 export type SidecarFailureSnapshot_Serialize = {
   revision: number
   detail: string | null
+}
+
+export type SkinLayoutTokens =
+  | SkinLayoutTokens_Serialize
+  | SkinLayoutTokens_Deserialize
+
+export type SkinLayoutTokens_Deserialize = {
+  card_radius: number
+  font_family?: string | null
+  sidebar_width?: number | null
+}
+
+export type SkinLayoutTokens_Serialize = {
+  card_radius: number
+  font_family: string | null
+  sidebar_width: number | null
+}
+
+export type SkinPackage = SkinPackage_Serialize | SkinPackage_Deserialize
+
+export type SkinPackage_Deserialize = {
+  schema_version: number
+  id: string
+  name: string
+  description?: string | null
+  author?: string | null
+  version?: string | null
+  builtin?: boolean
+  light: SkinPaletteTokens
+  dark: SkinPaletteTokens
+  layout: SkinLayoutTokens_Deserialize
+  custom_css?: string | null
+}
+
+export type SkinPackage_Serialize = {
+  schema_version: number
+  id: string
+  name: string
+  description: string | null
+  author: string | null
+  version: string | null
+  builtin: boolean
+  light: SkinPaletteTokens
+  dark: SkinPaletteTokens
+  layout: SkinLayoutTokens_Serialize
+  custom_css: string | null
+}
+
+export type SkinPaletteTokens = {
+  primary_color: string
+  secondary_color: string
+  primary_text: string
+  secondary_text: string
+  info_color: string
+  error_color: string
+  warning_color: string
+  success_color: string
+  background_color: string
+  surface_color: string
+  sidebar_color: string
+  divider_color: string
+  selection_color: string
+  scroller_color: string
+  window_border_color: string
 }
 
 export type SystemInfo = {

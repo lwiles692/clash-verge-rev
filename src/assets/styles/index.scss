@@ -19,7 +19,16 @@ body {
   --scroller-color: #8c8c8c;
   --background-color: #f5f5f5;
   --background-color-alpha: rgba(24, 103, 192, 0.1);
-  --border-radius: 8px;
+  --border-radius: var(--cv-card-radius, 8px);
+  --cv-bg: #ececec;
+  --cv-surface: #ffffff;
+  --cv-sidebar-bg: transparent;
+  --cv-divider: rgba(0, 0, 0, 0.06);
+  --cv-border-strong: #cccccc;
+  --cv-card-radius: 8px;
+  --cv-sidebar-width: 200px;
+  --cv-text-primary: #1f1f1f;
+  --cv-text-secondary: rgba(60, 60, 67, 0.6);
 }
 
 ::selection {

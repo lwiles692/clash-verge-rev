@@ -1,4 +1,4 @@
-use super::{CmdResult, proxy_aware_error};
+use super::{CmdResult, CommandFailure, proxy_aware_error};
 use crate::{
     cmd::StringifyErr as _,
     config::IVerge,
@@ -16,6 +16,9 @@ pub async fn get_verge_config() -> CmdResult<SharedDraft<IVerge>> {
 #[tauri::command]
 #[specta::specta]
 pub async fn patch_verge_config(payload: IVerge) -> CmdResult {
+    if payload.active_skin.is_some() {
+        return Err(CommandFailure::plain("active_skin must be updated via apply_skin"));
+    }
     let operation = system_proxy_operation(&payload);
     let result = match operation {
         Some(operation) => notification::asking_for(operation, Box::pin(feat::patch_verge(&payload, false))).await,

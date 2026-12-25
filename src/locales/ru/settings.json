@@ -175,6 +175,7 @@
           "copyEnvType": "Скопировать тип Env",
           "startPage": "Главная страница",
           "startupScript": "Скрипт запуска",
+          "skinCenter": "Skin Center",
           "themeSetting": "Настройки темы",
           "layoutSetting": "Настройки раскладки",
           "misc": "Расширенные настройки",
@@ -207,6 +208,116 @@
           "exit": "Выход",
           "exportDiagnostics": "Экспорт диагностической информации",
           "vergeVersion": "Версия Clash Verge Rev"
+        }
+      },
+      "skin": {
+        "title": "Skin Center",
+        "sections": {
+          "builtin": "Built-in Skins",
+          "custom": "Custom Skins"
+        },
+        "badges": {
+          "builtin": "Built-in",
+          "custom": "Custom",
+          "active": "Active"
+        },
+        "actions": {
+          "new": "New Skin",
+          "import": "Import Skin",
+          "apply": "Apply",
+          "applied": "In Use",
+          "duplicate": "Duplicate as Custom",
+          "edit": "Edit",
+          "export": "Export",
+          "delete": "Delete",
+          "editCss": "Edit CSS",
+          "applying": "Applying",
+          "retry": "Retry"
+        },
+        "hints": {
+          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+        },
+        "empty": {
+          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+        },
+        "builtinSkins": {
+          "classic": {
+            "name": "Classic",
+            "description": "Default Clash Verge Rev appearance"
+          },
+          "warmPaper": {
+            "name": "Warm Paper",
+            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+          },
+          "coolSlate": {
+            "name": "Cool Slate",
+            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+          }
+        },
+        "fields": {
+          "id": "Skin ID",
+          "name": "Name",
+          "description": "Description",
+          "author": "Author",
+          "version": "Version",
+          "cardRadius": "Card Radius",
+          "sidebarWidth": "Sidebar Width",
+          "fontFamily": "Font Family",
+          "customCss": "Custom CSS",
+          "primaryColor": "Primary Color",
+          "secondaryColor": "Secondary Color",
+          "primaryText": "Primary Text",
+          "secondaryText": "Secondary Text",
+          "infoColor": "Info Color",
+          "errorColor": "Error Color",
+          "warningColor": "Warning Color",
+          "successColor": "Success Color",
+          "backgroundColor": "Background Color",
+          "surfaceColor": "Surface Color",
+          "sidebarColor": "Sidebar Color",
+          "dividerColor": "Divider Color",
+          "selectionColor": "Selection Color",
+          "scrollerColor": "Scroller Color",
+          "windowBorderColor": "Window Border Color"
+        },
+        "palette": {
+          "light": "Light",
+          "dark": "Dark"
+        },
+        "editor": {
+          "titleNew": "New Custom Skin",
+          "titleEdit": "Edit Custom Skin",
+          "dialogs": {
+            "editCssTitle": "Edit Skin CSS"
+          },
+          "placeholders": {
+            "id": "lowercase letters, digits, - and _",
+            "sidebarWidth": "Auto",
+            "fontFamily": "System default"
+          },
+          "validation": {
+            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
+            "duplicateId": "Skin ID already exists.",
+            "nameRequired": "Name is required.",
+            "cardRadius": "Card radius must be a whole number between 0 and 32.",
+            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
+            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values."
+          }
+        },
+        "confirmDelete": {
+          "title": "Delete Custom Skin",
+          "message": "Delete \"{{name}}\"? This cannot be undone.",
+          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+        },
+        "notifications": {
+          "applied": "Skin applied.",
+          "saved": "Skin saved.",
+          "deleted": "Skin deleted.",
+          "imported": "Skin imported.",
+          "exported": "Skin exported."
+        },
+        "errors": {
+          "loadFailed": "Failed to load skins."
         }
       },
       "theme": {

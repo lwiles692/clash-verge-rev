@@ -5,6 +5,7 @@ import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DialogRef, TooltipIcon } from '@/components/base'
+import { SkinCenterDialog } from '@/components/skin/skin-center-dialog'
 import { useVerge } from '@/hooks/use-verge'
 import { navigationItems } from '@/pages/_navigation-meta'
 import { copyClashEnv } from '@/services/cmds'
@@ -67,6 +68,7 @@ const SettingVergeBasic = ({ onError }: Props) => {
   const configRef = useRef<DialogRef>(null)
   const hotkeyRef = useRef<DialogRef>(null)
   const miscRef = useRef<DialogRef>(null)
+  const skinRef = useRef<DialogRef>(null)
   const themeRef = useRef<DialogRef>(null)
   const layoutRef = useRef<DialogRef>(null)
   const updateRef = useRef<DialogRef>(null)
@@ -92,6 +94,7 @@ const SettingVergeBasic = ({ onError }: Props) => {
 
   return (
     <SettingList title={t('settings.components.verge.basic.title')}>
+      <SkinCenterDialog ref={skinRef} />
       <ThemeViewer ref={themeRef} />
       <ConfigViewer ref={configRef} />
       <HotkeyViewer ref={hotkeyRef} />
@@ -273,6 +276,12 @@ const SettingVergeBasic = ({ onError }: Props) => {
           ></Input>
         </GuardState>
       </SettingItem>
+
+      <SettingItem
+        data-setting-target="settings.components.verge.basic.fields.skinCenter"
+        onClick={() => skinRef.current?.open()}
+        label={t('settings.components.verge.basic.fields.skinCenter')}
+      />
 
       <SettingItem
         data-setting-target="settings.components.verge.basic.fields.themeSetting"

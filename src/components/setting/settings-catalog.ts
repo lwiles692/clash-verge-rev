@@ -140,6 +140,13 @@ const basic = {
   path: 'settings.components.verge.basic.title',
 } satisfies GroupDefaults
 
+const skin = {
+  section: 'settings.components.verge.basic.title',
+  path: 'settings.components.verge.skin.title',
+  dialog: 'skin-center',
+  aliases: 'skin 皮肤 皮肤中心 外观 暖纸 清灰',
+} satisfies GroupDefaults
+
 const theme = {
   section: 'settings.components.verge.basic.title',
   path: 'settings.components.verge.theme.title',
@@ -427,7 +434,24 @@ const settingsCatalog: readonly SettingEntry[] = [
     'settings.components.verge.basic.fields.copyEnvType': 'copy env type ',
     'settings.components.verge.basic.fields.startPage': 'start page ',
     'settings.components.verge.basic.fields.startupScript': 'startup script ',
+    'settings.components.verge.basic.fields.skinCenter':
+      'skin 皮肤 皮肤中心 外观',
     'settings.components.verge.basic.fields.themeSetting': 'theme setting ',
+  }),
+  ...group(skin, {
+    'settings.components.verge.skin.title': 'skin 皮肤 皮肤中心 外观',
+    'settings.components.verge.skin.builtinSkins.classic.name': {
+      aliases: 'classic 默认经典 皮肤',
+      fallback: 'settings.components.verge.skin.title',
+    },
+    'settings.components.verge.skin.builtinSkins.warmPaper.name': {
+      aliases: 'warm paper 暖纸柔光 暖纸 皮肤',
+      fallback: 'settings.components.verge.skin.title',
+    },
+    'settings.components.verge.skin.builtinSkins.coolSlate.name': {
+      aliases: 'cool slate 清灰精密 清灰 皮肤',
+      fallback: 'settings.components.verge.skin.title',
+    },
   }),
   ...group(theme, {
     'settings.components.verge.theme.actions.editCss':
