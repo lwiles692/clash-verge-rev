@@ -36,11 +36,12 @@ export function useSystemState() {
   }
 }
 
-export function useAppUptime() {
+export function useAppUptime(enabled = true) {
   const { data: uptime = 0 } = useQuery({
     queryKey: appUptimeQueryKey,
     queryFn: getAppUptime,
-    refetchInterval: 3000,
+    enabled,
+    refetchInterval: enabled ? 3000 : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: 1,

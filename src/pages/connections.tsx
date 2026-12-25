@@ -40,6 +40,8 @@ import { usePageSearch } from '@/hooks/use-page-search'
 import { useTrafficData } from '@/hooks/use-traffic-data'
 import { useVisibility } from '@/hooks/use-visibility'
 import { mutate } from '@/services/mutate'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 import parseTraffic from '@/utils/parse-traffic'
 
 type OrderFunc = (list: IConnectionsItem[]) => IConnectionsItem[]
@@ -83,7 +85,7 @@ const orderFunctionMap = ORDER_OPTIONS.reduce<Record<OrderKey, OrderFunc>>(
 )
 
 const EMPTY_CONNECTIONS: IConnectionsItem[] = []
-const ConnectionsPage = () => {
+const ClassicConnectionsPage = () => {
   const { t } = useTranslation()
   const pageVisible = useVisibility()
   const { searchState, match, onSearch } = usePageSearch('connections')
@@ -377,6 +379,14 @@ const ConnectionsPage = () => {
       </Zoom>
     </BasePage>
   )
+}
+
+const ConnectionsPage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="connections" preset={preset} />
+  }
+  return <ClassicConnectionsPage />
 }
 
 export default ConnectionsPage

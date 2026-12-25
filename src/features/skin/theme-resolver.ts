@@ -3,6 +3,7 @@ import type {
   SkinLayoutTokens,
   SkinPackage,
   SkinPaletteTokens,
+  SkinUiPreset,
 } from '@/services/bindings'
 import { DEFAULT_SKIN_ID, SKIN_SCHEMA_VERSION } from '@/services/skin'
 
@@ -39,6 +40,7 @@ export type SkinMode = 'light' | 'dark'
 export interface ResolvedSkinTheme {
   skinId: string
   mode: SkinMode
+  uiPreset: SkinUiPreset
   palette: SkinPaletteTokens
   muiBackgroundDefault: string
   muiBackgroundPaper: string
@@ -131,11 +133,37 @@ export const CLASSIC_FALLBACK_SKIN: SkinPackage = {
     card_radius: DEFAULT_CARD_RADIUS,
     font_family: null,
     sidebar_width: null,
+    preset: 'classic',
   },
   custom_css: null,
 }
 
 export const isValidSkinId = (id: string): boolean => SKIN_ID_PATTERN.test(id)
+
+export const SKIN_UI_PRESETS: readonly SkinUiPreset[] = [
+  'classic',
+  'warm-paper',
+  'cool-slate',
+]
+
+export const isSkinUiPreset = (value: unknown): value is SkinUiPreset =>
+  SKIN_UI_PRESETS.includes(value as SkinUiPreset)
+
+export const resolveSkinUiPreset = (
+  skin: SkinPackage | null | undefined,
+): SkinUiPreset => {
+  const preset = skin?.layout?.preset
+  if (isSkinUiPreset(preset)) {
+    return preset
+  }
+  if (skin?.id === 'warm-paper') {
+    return 'warm-paper'
+  }
+  if (skin?.id === 'cool-slate') {
+    return 'cool-slate'
+  }
+  return 'classic'
+}
 
 const isNonEmptyText = (value: string | null | undefined): value is string =>
   typeof value === 'string' && value.trim().length > 0
@@ -404,6 +432,7 @@ export const resolveSkinTheme = (
   return {
     skinId,
     mode,
+    uiPreset: resolveSkinUiPreset(skin),
     palette,
     muiBackgroundDefault,
     muiBackgroundPaper,
@@ -459,7 +488,10 @@ export const createDuplicateSkinDraft = (
     builtin: false,
     light: { ...source.light },
     dark: { ...source.dark },
-    layout: { ...source.layout },
+    layout: {
+      ...source.layout,
+      preset: source.layout.preset ?? resolveSkinUiPreset(source),
+    },
   }
 }
 

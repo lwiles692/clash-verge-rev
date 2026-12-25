@@ -45,11 +45,21 @@ pub struct SkinPaletteTokens {
     pub window_border_color: std::string::String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "kebab-case")]
+pub enum SkinUiPreset {
+    Classic,
+    WarmPaper,
+    CoolSlate,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct SkinLayoutTokens {
     pub card_radius: u16,
     pub font_family: Option<std::string::String>,
     pub sidebar_width: Option<u16>,
+    #[serde(default)]
+    pub preset: Option<SkinUiPreset>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -152,6 +162,7 @@ fn classic_skin() -> SkinPackage {
             card_radius: 8,
             font_family: None,
             sidebar_width: None,
+            preset: Some(SkinUiPreset::Classic),
         },
         custom_css: None,
     }
@@ -204,18 +215,9 @@ fn warm_paper_skin() -> SkinPackage {
             card_radius: 16,
             font_family: None,
             sidebar_width: Some(208),
+            preset: Some(SkinUiPreset::WarmPaper),
         },
-        custom_css: Some(
-            r".MuiPaper-root {
-  border: 1px solid var(--divider-color);
-  backdrop-filter: blur(6px);
-}
-::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background-color: var(--scroller-color);
-}"
-            .into(),
-        ),
+        custom_css: None,
     }
 }
 
@@ -265,22 +267,10 @@ fn cool_slate_skin() -> SkinPackage {
         layout: SkinLayoutTokens {
             card_radius: 10,
             font_family: None,
-            sidebar_width: Some(220),
+            sidebar_width: Some(228),
+            preset: Some(SkinUiPreset::CoolSlate),
         },
-        custom_css: Some(
-            r".MuiPaper-root {
-  border: 1px solid var(--divider-color);
-}
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background-color: var(--scroller-color);
-}"
-            .into(),
-        ),
+        custom_css: None,
     }
 }
 
@@ -1046,6 +1036,65 @@ mod tests {
         assert_eq!(skins[1].dark.selection_color, "#FFFFFF");
         assert_eq!(skins[2].light.selection_color, "#FFFFFF");
         assert_eq!(skins[2].dark.selection_color, "#FFFFFF");
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_schema_v1_json_without_preset_loads() -> Result<()> {
+        let temp = TempDir::new()?;
+        let skin = custom_skin("legacy-v1");
+        let mut raw = serde_json::to_value(&skin)?;
+        raw["layout"]
+            .as_object_mut()
+            .context("layout must be an object")?
+            .remove("preset");
+        fs::write(temp.path.join("legacy-v1.json"), serde_json::to_vec_pretty(&raw)?)?;
+
+        let listed = list_skins_in(&temp.path)?;
+        let loaded = listed
+            .into_iter()
+            .find(|entry| entry.id == "legacy-v1")
+            .context("legacy skin should be listed")?;
+        assert_eq!(loaded.layout.preset, None);
+        assert_eq!(read_skin_file(&temp.path.join("legacy-v1.json"))?.layout.preset, None);
+        Ok(())
+    }
+
+    #[test]
+    fn builtin_skins_declare_ui_presets() {
+        let skins = builtin_skins();
+        let presets: Vec<Option<SkinUiPreset>> = skins.iter().map(|skin| skin.layout.preset).collect();
+        assert_eq!(
+            presets,
+            [
+                Some(SkinUiPreset::Classic),
+                Some(SkinUiPreset::WarmPaper),
+                Some(SkinUiPreset::CoolSlate),
+            ]
+        );
+        assert_eq!(skins[1].layout.card_radius, 16);
+        assert_eq!(skins[1].layout.sidebar_width, Some(208));
+        assert_eq!(skins[1].custom_css, None);
+        assert_eq!(skins[2].layout.card_radius, 10);
+        assert_eq!(skins[2].layout.sidebar_width, Some(228));
+        assert_eq!(skins[2].custom_css, None);
+    }
+
+    #[test]
+    fn custom_skin_preset_round_trips() -> Result<()> {
+        let temp = TempDir::new()?;
+        let mut skin = custom_skin("preset-copy");
+        skin.layout.preset = Some(SkinUiPreset::WarmPaper);
+
+        let saved = save_custom_skin_in(&temp.path, skin, false)?;
+        assert_eq!(saved.layout.preset, Some(SkinUiPreset::WarmPaper));
+
+        let loaded = list_skins_in(&temp.path)?;
+        let reloaded = loaded.iter().find(|entry| entry.id == "preset-copy");
+        assert_eq!(
+            reloaded.and_then(|entry| entry.layout.preset),
+            Some(SkinUiPreset::WarmPaper)
+        );
         Ok(())
     }
 

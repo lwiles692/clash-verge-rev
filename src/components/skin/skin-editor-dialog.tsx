@@ -2,6 +2,7 @@ import { EditRounded } from '@mui/icons-material'
 import {
   Box,
   Button,
+  MenuItem,
   Slider,
   Stack,
   Tab,
@@ -14,12 +15,19 @@ import { useTranslation } from 'react-i18next'
 
 import { BaseDialog } from '@/components/base'
 import { EditorViewer } from '@/components/profile/editor-viewer'
-import { isValidCssColor, isValidSkinId } from '@/features/skin/theme-resolver'
+import {
+  isSkinUiPreset,
+  isValidCssColor,
+  isValidSkinId,
+  resolveSkinUiPreset,
+  SKIN_UI_PRESETS,
+} from '@/features/skin/theme-resolver'
 import { showNotice } from '@/services/notice-service'
 import {
   SKIN_SCHEMA_VERSION,
   type SkinPackage,
   type SkinPaletteTokens,
+  type SkinUiPreset,
 } from '@/services/skin'
 
 interface Props {
@@ -35,6 +43,11 @@ interface Props {
 type PaletteMode = 'light' | 'dark'
 
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
+const PRESET_LABEL_KEYS = {
+  classic: 'settings.components.verge.skin.builtinSkins.classic.name',
+  'warm-paper': 'settings.components.verge.skin.builtinSkins.warmPaper.name',
+  'cool-slate': 'settings.components.verge.skin.builtinSkins.coolSlate.name',
+} as const satisfies Record<SkinUiPreset, string>
 const PALETTE_MODES: readonly PaletteMode[] = ['light', 'dark']
 const PALETTE_KEYS: readonly (keyof SkinPaletteTokens)[] = [
   'primary_color',
@@ -66,7 +79,10 @@ export function SkinEditorDialog({
   const { t } = useTranslation()
   const isEditing = mode === 'edit'
 
-  const [draft, setDraft] = useState<SkinPackage>(() => ({ ...initialSkin }))
+  const [draft, setDraft] = useState<SkinPackage>(() => ({
+    ...initialSkin,
+    layout: { ...initialSkin.layout, preset: resolveSkinUiPreset(initialSkin) },
+  }))
   const [paletteMode, setPaletteMode] = useState<PaletteMode>('light')
   const [error, setError] = useState<string | null>(null)
   const [invalidColorKeys, setInvalidColorKeys] = useState<ReadonlySet<string>>(
@@ -155,6 +171,10 @@ export function SkinEditorDialog({
     ) {
       return t('settings.components.verge.skin.editor.validation.sidebarWidth')
     }
+    const preset = draft.layout.preset
+    if (preset != null && !isSkinUiPreset(preset)) {
+      return t('settings.components.verge.skin.editor.validation.layoutPreset')
+    }
 
     const invalidKeys: string[] = []
     let firstInvalidMode: PaletteMode | null = null
@@ -196,6 +216,7 @@ export function SkinEditorDialog({
         card_radius: draft.layout.card_radius,
         font_family: draft.layout.font_family?.trim() || null,
         sidebar_width: draft.layout.sidebar_width,
+        preset: resolveSkinUiPreset(draft),
       },
       custom_css: draft.custom_css?.trim() ? draft.custom_css : null,
     }
@@ -435,6 +456,28 @@ export function SkinEditorDialog({
               }
             />
           </Box>
+          <TextField
+            size="small"
+            select
+            disabled={saving}
+            label={t('settings.components.verge.skin.fields.layoutPreset')}
+            value={resolveSkinUiPreset(draft)}
+            onChange={(e) =>
+              setDraft((prev) => ({
+                ...prev,
+                layout: {
+                  ...prev.layout,
+                  preset: e.target.value as SkinUiPreset,
+                },
+              }))
+            }
+          >
+            {SKIN_UI_PRESETS.map((preset) => (
+              <MenuItem key={preset} value={preset}>
+                {t(PRESET_LABEL_KEYS[preset])}
+              </MenuItem>
+            ))}
+          </TextField>
           <TextField
             size="small"
             disabled={saving}

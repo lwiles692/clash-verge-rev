@@ -263,6 +263,7 @@
           "cardRadius": "Card Radius",
           "sidebarWidth": "Sidebar Width",
           "fontFamily": "Font Family",
+          "layoutPreset": "Layout Preset",
           "customCss": "Custom CSS",
           "primaryColor": "Primary Color",
           "secondaryColor": "Secondary Color",
@@ -301,7 +302,8 @@
             "nameRequired": "Name is required.",
             "cardRadius": "Card radius must be a whole number between 0 and 32.",
             "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB), rgb()/rgba(), or hsl()/hsla() values."
+            "invalidColor": "Colors must use hex (#RRGGBB), rgb()/rgba(), or hsl()/hsla() values.",
+            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
           }
         },
         "confirmDelete": {

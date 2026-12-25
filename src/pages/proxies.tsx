@@ -16,11 +16,13 @@ import { CLASH_MODES } from '@/hooks/clash-mode'
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useProfiles } from '@/hooks/use-profiles'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 
 const readGroup = (value: string): string =>
   value.startsWith('"') ? JSON.parse(value) : value
 
-const ProxyPage = () => {
+const ClassicProxyPage = () => {
   const { t } = useTranslation()
 
   const [isChainMode, setIsChainMode] = useState(() => {
@@ -137,6 +139,14 @@ const ProxyPage = () => {
       )}
     </BasePage>
   )
+}
+
+const ProxyPage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="proxies" preset={preset} />
+  }
+  return <ClassicProxyPage />
 }
 
 export default ProxyPage

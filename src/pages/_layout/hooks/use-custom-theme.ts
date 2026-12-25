@@ -201,6 +201,8 @@ export const useCustomTheme = () => {
     const rootEle = document.documentElement
     if (rootEle) {
       rootEle.setAttribute('data-skin', resolvedSkin.skinId)
+      rootEle.setAttribute('data-skin-preset', resolvedSkin.uiPreset)
+      rootEle.setAttribute('data-theme-mode', resolvedSkin.mode)
       for (const [name, value] of Object.entries(resolvedSkin.cssVariables)) {
         rootEle.style.setProperty(name, value)
       }
@@ -225,6 +227,26 @@ export const useCustomTheme = () => {
       )
       rootEle.setAttribute('data-css-injection-root', 'true')
     }
+
+    const classicPaperBorderStyles =
+      resolvedSkin.uiPreset === 'classic'
+        ? `
+        /* 修复可能的白色边框 */
+        .MuiPaper-root {
+          border-color: var(--window-border-color) !important;
+        }
+      `
+        : ''
+    const classicResetStyles =
+      resolvedSkin.uiPreset === 'classic'
+        ? `
+        /* 移除可能的白色点或线条 */
+        * {
+          outline: none !important;
+          box-shadow: none !important;
+        }
+      `
+        : ''
 
     const globalStyles = `
         /* 修复滚动条样式 */
@@ -258,22 +280,12 @@ export const useCustomTheme = () => {
               : ''
           }
         }
-
-        /* 修复可能的白色边框 */
-        .MuiPaper-root {
-          border-color: var(--window-border-color) !important;
-        }
-
+${classicPaperBorderStyles}
         /* 确保模态框和对话框也使用暗色主题 */
         .MuiDialog-paper {
           background-color: ${resolvedSkin.dialogBackground} !important;
         }
-
-        /* 移除可能的白色点或线条 */
-        * {
-          outline: none !important;
-          box-shadow: none !important;
-        }
+${classicResetStyles}
       `
 
     const setStyle = (id: string, css: string) => {
@@ -315,5 +327,6 @@ export const useCustomTheme = () => {
   return {
     theme,
     themeReady: Boolean(theme) && !waitingForConfig && !waitingForSkin,
+    uiPreset: resolvedSkin.uiPreset,
   }
 }

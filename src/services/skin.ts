@@ -1,4 +1,4 @@
-export type { SkinPackage, SkinPaletteTokens } from './bindings'
+export type { SkinPackage, SkinPaletteTokens, SkinUiPreset } from './bindings'
 
 export {
   applySkin,

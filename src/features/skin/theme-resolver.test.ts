@@ -2,7 +2,7 @@ import { alpha } from '@mui/material'
 import { describe, expect, it } from 'vitest'
 
 import { defaultTheme } from '@/pages/_theme'
-import type { SkinPackage } from '@/services/skin'
+import type { SkinPackage, SkinUiPreset } from '@/services/skin'
 
 import {
   CLASSIC_FALLBACK_SKIN,
@@ -12,6 +12,7 @@ import {
   resolveActiveSkin,
   resolveScopedCss,
   resolveSkinTheme,
+  resolveSkinUiPreset,
   TOP_LEVEL_AT_RULES,
   wrapCssInjectionWithScope,
 } from './theme-resolver'
@@ -291,6 +292,59 @@ describe('resolveSkinTheme', () => {
   })
 })
 
+describe('resolveSkinUiPreset', () => {
+  it('prefers the declared preset over the skin id', () => {
+    const skin = cloneClassic()
+    skin.id = 'my-paper'
+    skin.layout.preset = 'warm-paper'
+    expect(resolveSkinUiPreset(skin)).toBe('warm-paper')
+
+    skin.layout.preset = 'cool-slate'
+    expect(resolveSkinUiPreset(skin)).toBe('cool-slate')
+
+    skin.layout.preset = 'classic'
+    expect(resolveSkinUiPreset(skin)).toBe('classic')
+  })
+
+  it('infers the preset from the skin id when the preset is missing', () => {
+    const skin = cloneClassic()
+    skin.layout.preset = null
+
+    skin.id = 'warm-paper'
+    expect(resolveSkinUiPreset(skin)).toBe('warm-paper')
+
+    skin.id = 'cool-slate'
+    expect(resolveSkinUiPreset(skin)).toBe('cool-slate')
+
+    skin.id = 'custom-skin'
+    expect(resolveSkinUiPreset(skin)).toBe('classic')
+
+    expect(resolveSkinUiPreset(null)).toBe('classic')
+    expect(resolveSkinUiPreset(undefined)).toBe('classic')
+  })
+
+  it('ignores presets outside the allowlist', () => {
+    const skin = cloneClassic()
+    skin.id = 'warm-paper'
+    skin.layout.preset = 'future-preset' as SkinUiPreset
+    expect(resolveSkinUiPreset(skin)).toBe('warm-paper')
+
+    skin.id = 'custom-skin'
+    expect(resolveSkinUiPreset(skin)).toBe('classic')
+  })
+
+  it('is exposed on the resolved theme', () => {
+    const skin = cloneClassic()
+    skin.id = 'custom-skin'
+    skin.layout.preset = 'cool-slate'
+
+    expect(resolveSkinTheme(skin, 'light').uiPreset).toBe('cool-slate')
+    expect(resolveSkinTheme(CLASSIC_FALLBACK_SKIN, 'dark').uiPreset).toBe(
+      'classic',
+    )
+  })
+})
+
 describe('resolveActiveSkin', () => {
   it('selects the active skin and falls back to classic', () => {
     const custom = cloneClassic()
@@ -348,6 +402,22 @@ describe('createDuplicateSkinDraft', () => {
     const longDraft = createDuplicateSkinDraft(longSource, [])
     expect(longDraft.id.length).toBeLessThanOrEqual(64)
     expect(isValidSkinId(longDraft.id)).toBe(true)
+  })
+
+  it('keeps the resolved layout preset', () => {
+    const source = cloneClassic()
+    source.id = 'warm-paper'
+    source.layout.preset = 'warm-paper'
+    expect(createDuplicateSkinDraft(source, []).layout.preset).toBe(
+      'warm-paper',
+    )
+
+    const legacy = cloneClassic()
+    legacy.id = 'cool-slate'
+    legacy.layout.preset = null
+    expect(createDuplicateSkinDraft(legacy, []).layout.preset).toBe(
+      'cool-slate',
+    )
   })
 })
 

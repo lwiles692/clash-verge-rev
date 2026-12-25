@@ -1,7 +1,7 @@
 import { Paper, ThemeProvider } from '@mui/material'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import { useCallback, useEffect, useMemo } from 'react'
+import { Suspense, useCallback, useEffect, useMemo } from 'react'
 import { Outlet, useNavigate } from 'react-router'
 
 import { BaseErrorBoundary } from '@/components/base'
@@ -19,6 +19,7 @@ import { useWindowDecorations } from '@/hooks/use-window'
 import { useEventBus } from '@/services/bus'
 import { handleNoticeMessage } from '@/services/notice-handlers'
 import { useThemeMode } from '@/services/states'
+import { skinShells, type SkinPresetKey } from '@/skins/registry'
 import getSystem from '@/utils/get-system'
 
 import {
@@ -73,10 +74,102 @@ const resolveDayjsLocale = (language: string) => {
 
 const OS = getSystem()
 
+interface SkinRootProps {
+  preset: SkinPresetKey
+  isDark: boolean
+  navCollapsed: boolean
+  decorated: boolean | null
+  customTitlebar: React.ReactNode
+}
+
+const SkinRoot = ({
+  preset,
+  isDark,
+  navCollapsed,
+  decorated,
+  customTitlebar,
+}: SkinRootProps) => {
+  const Shell = skinShells[preset]
+  return (
+    <Shell
+      isDark={isDark}
+      navCollapsed={navCollapsed}
+      decorated={decorated}
+      customTitlebar={customTitlebar}
+    >
+      <BaseErrorBoundary>
+        <Outlet />
+      </BaseErrorBoundary>
+    </Shell>
+  )
+}
+
+interface ClassicLayoutProps {
+  navCollapsed: boolean
+  isDark: boolean
+  decorated: boolean | null
+  customTitlebar: React.ReactNode
+}
+
+const ClassicLayout = ({
+  navCollapsed,
+  isDark,
+  decorated,
+  customTitlebar,
+}: ClassicLayoutProps) => (
+  <Paper
+    square
+    elevation={0}
+    className={`${OS} layout${navCollapsed ? ' layout--nav-collapsed' : ''}`}
+    style={{
+      borderTopLeftRadius: '0px',
+      borderTopRightRadius: '0px',
+    }}
+    onContextMenu={(e) => {
+      if (
+        OS === 'windows' &&
+        !['input', 'textarea'].includes(
+          e.currentTarget.tagName.toLowerCase(),
+        ) &&
+        !e.currentTarget.isContentEditable
+      ) {
+        e.preventDefault()
+      }
+    }}
+    sx={[
+      ({ palette }) => ({ bgcolor: palette.background.paper }),
+      OS === 'linux'
+        ? {
+            borderRadius: '8px',
+            width: '100vw',
+            height: '100vh',
+          }
+        : {},
+    ]}
+  >
+    {decorated === false && <WindowResizeHandles />}
+
+    {customTitlebar}
+
+    <div className="layout-content">
+      <LayoutSidebar isDark={isDark} isCollapsed={navCollapsed} />
+
+      <div className="layout-content__right">
+        <div className="the-bar"></div>
+        <div className="the-content">
+          <BaseErrorBoundary>
+            <Outlet />
+          </BaseErrorBoundary>
+        </div>
+      </div>
+    </div>
+  </Paper>
+)
+
 const Layout = () => {
   const mode = useThemeMode()
   const isDark = mode !== 'light'
-  const { theme, themeReady } = useCustomTheme()
+  const { theme, themeReady, uiPreset } = useCustomTheme()
   const { verge } = useVerge()
   const { language } = verge ?? {}
   const navCollapsed = verge?.collapse_navbar ?? false
@@ -87,7 +180,7 @@ const Layout = () => {
   const customTitlebar = useMemo(
     () =>
       decorated === false ? (
-        <div className="the_titlebar">
+        <div className={`the_titlebar the_titlebar--${OS}`}>
           <div
             className="the_titlebar-drag-region"
             data-tauri-drag-region="true"
@@ -146,53 +239,25 @@ const Layout = () => {
       <NoticeManager position={verge?.notice_position} />
       <ServiceMigrationDialog />
       <SysproxyPrivilegeDialog />
-      <Paper
-        square
-        elevation={0}
-        className={`${OS} layout${navCollapsed ? ' layout--nav-collapsed' : ''}`}
-        style={{
-          borderTopLeftRadius: '0px',
-          borderTopRightRadius: '0px',
-        }}
-        onContextMenu={(e) => {
-          if (
-            OS === 'windows' &&
-            !['input', 'textarea'].includes(
-              e.currentTarget.tagName.toLowerCase(),
-            ) &&
-            !e.currentTarget.isContentEditable
-          ) {
-            e.preventDefault()
-          }
-        }}
-        sx={[
-          ({ palette }) => ({ bgcolor: palette.background.paper }),
-          OS === 'linux'
-            ? {
-                borderRadius: '8px',
-                width: '100vw',
-                height: '100vh',
-              }
-            : {},
-        ]}
-      >
-        {decorated === false && <WindowResizeHandles />}
-
-        {customTitlebar}
-
-        <div className="layout-content">
-          <LayoutSidebar isDark={isDark} isCollapsed={navCollapsed} />
-
-          <div className="layout-content__right">
-            <div className="the-bar"></div>
-            <div className="the-content">
-              <BaseErrorBoundary>
-                <Outlet />
-              </BaseErrorBoundary>
-            </div>
-          </div>
-        </div>
-      </Paper>
+      {uiPreset === 'classic' ? (
+        <ClassicLayout
+          navCollapsed={navCollapsed}
+          isDark={isDark}
+          decorated={decorated}
+          customTitlebar={customTitlebar}
+        />
+      ) : (
+        <Suspense fallback={null}>
+          {decorated === false && <WindowResizeHandles />}
+          <SkinRoot
+            preset={uiPreset}
+            isDark={isDark}
+            navCollapsed={navCollapsed}
+            decorated={decorated}
+            customTitlebar={customTitlebar}
+          />
+        </Suspense>
+      )}
     </ThemeProvider>
   )
 }

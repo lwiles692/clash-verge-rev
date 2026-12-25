@@ -887,6 +887,7 @@ export interface TranslationResources {
                 duplicateId: string
                 invalidColor: string
                 invalidId: string
+                layoutPreset: string
                 nameRequired: string
                 sidebarWidth: string
               }
@@ -908,6 +909,7 @@ export interface TranslationResources {
               fontFamily: string
               id: string
               infoColor: string
+              layoutPreset: string
               name: string
               primaryColor: string
               primaryText: string

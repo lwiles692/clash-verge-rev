@@ -10,6 +10,8 @@ import SettingVergeAdvanced from '@/components/setting/setting-verge-advanced'
 import SettingVergeBasic from '@/components/setting/setting-verge-basic'
 import { SettingsSearch } from '@/components/setting/settings-search'
 import { showNotice } from '@/services/notice-service'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 import { openExternalUrl } from '@/utils/open-external-url'
 
 const cardSx = {
@@ -18,7 +20,7 @@ const cardSx = {
   borderRadius: 'var(--cv-card-radius, 12px)',
 } as const
 
-const SettingPage = () => {
+const ClassicSettingPage = () => {
   const { t } = useTranslation()
 
   const onError = (err: any) => {
@@ -117,6 +119,14 @@ const SettingPage = () => {
       )}
     </SettingsSearch>
   )
+}
+
+const SettingPage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="settings" preset={preset} />
+  }
+  return <ClassicSettingPage />
 }
 
 export default SettingPage

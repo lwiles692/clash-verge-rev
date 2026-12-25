@@ -194,25 +194,38 @@
   }
 }
 
+.the_titlebar {
+  width: 100%;
+  display: flex;
+  padding: 10px;
+  box-sizing: border-box;
+  height: 36px;
+  border-bottom: 1px solid var(--cv-divider, var(--divider-color));
+
+  &-drag-region {
+    align-self: stretch;
+    flex: 1 1 auto;
+  }
+
+  &--linux,
+  &--windows,
+  &--unknown {
+    justify-content: flex-end;
+  }
+
+  &--macos {
+    justify-content: flex-start;
+
+    .the_titlebar-drag-region {
+      order: 1;
+    }
+  }
+}
+
 .linux,
 .windows,
 .unknown {
   &.layout {
-    .the_titlebar {
-      width: 100%;
-      display: flex;
-      justify-content: flex-end;
-      padding: 10px;
-      box-sizing: border-box;
-      height: 36px;
-      border-bottom: 1px solid var(--cv-divider, var(--divider-color));
-
-      &-drag-region {
-        align-self: stretch;
-        flex: 1 1 auto;
-      }
-    }
-
     .layout-content__left .the-logo {
       flex: 1 0 58px;
       margin-top: 10px;
@@ -231,22 +244,6 @@
 
 .macos {
   &.layout {
-    .the_titlebar {
-      width: 100%;
-      display: flex;
-      justify-content: flex-start;
-      padding: 10px;
-      box-sizing: border-box;
-      height: 36px;
-      border-bottom: 1px solid var(--cv-divider, var(--divider-color));
-
-      &-drag-region {
-        align-self: stretch;
-        flex: 1 1 auto;
-        order: 1;
-      }
-    }
-
     .layout-content__left {
       padding-top: 5px;
     }

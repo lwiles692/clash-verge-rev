@@ -15,8 +15,10 @@ import RuleItem from '@/components/rule/rule-item'
 import { usePageSearch } from '@/hooks/use-page-search'
 import { useVisibility } from '@/hooks/use-visibility'
 import { useAppRefreshers, useRulesData } from '@/providers/app-data-context'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 
-const RulesPage = () => {
+const ClassicRulesPage = () => {
   const { t } = useTranslation()
   const { rules = [] } = useRulesData()
   const { refreshRules, refreshRuleProviders } = useAppRefreshers()
@@ -102,6 +104,14 @@ const RulesPage = () => {
       )}
     </BasePage>
   )
+}
+
+const RulesPage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="rules" preset={preset} />
+  }
+  return <ClassicRulesPage />
 }
 
 export default RulesPage

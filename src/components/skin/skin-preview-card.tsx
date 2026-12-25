@@ -20,7 +20,325 @@ import {
 } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
-import type { SkinPackage } from '@/services/skin'
+import { resolveSkinUiPreset } from '@/features/skin/theme-resolver'
+import type {
+  SkinPackage,
+  SkinPaletteTokens,
+  SkinUiPreset,
+} from '@/services/skin'
+
+const NAV_LINES = [
+  { id: 'nav-a', width: '85%' },
+  { id: 'nav-b', width: '60%' },
+  { id: 'nav-c', width: '85%' },
+]
+
+const TABLE_ROWS = ['row-a', 'row-b', 'row-c']
+
+interface PresetPreviewProps {
+  preset: SkinUiPreset
+  tokens: SkinPaletteTokens
+  radius: number
+  sidebarWidth: string
+}
+
+function ClassicPreview({ tokens, radius, sidebarWidth }: PresetPreviewProps) {
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        height: 104,
+        backgroundColor: tokens.background_color,
+        border: `1px solid ${tokens.divider_color}`,
+        borderRadius: 1.5,
+        overflow: 'hidden',
+      }}
+    >
+      <Box
+        sx={{
+          width: sidebarWidth,
+          flexShrink: 0,
+          backgroundColor: tokens.sidebar_color,
+          borderRight: `1px solid ${tokens.divider_color}`,
+          p: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0.75,
+        }}
+      >
+        <Box
+          sx={{
+            height: 6,
+            width: '70%',
+            borderRadius: 1,
+            backgroundColor: tokens.primary_color,
+          }}
+        />
+        {NAV_LINES.map((line) => (
+          <Box
+            key={line.id}
+            sx={{
+              height: 4,
+              width: line.width,
+              borderRadius: 1,
+              backgroundColor: tokens.primary_text,
+              opacity: 0.35,
+            }}
+          />
+        ))}
+      </Box>
+      <Box
+        sx={{
+          flex: 1,
+          p: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0.75,
+        }}
+      >
+        <Box
+          sx={{
+            height: 6,
+            width: '45%',
+            borderRadius: 1,
+            backgroundColor: tokens.primary_text,
+            opacity: 0.75,
+          }}
+        />
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 0.75,
+            flex: 1,
+          }}
+        >
+          {['card-a', 'card-b'].map((id) => (
+            <Box
+              key={id}
+              sx={{
+                backgroundColor: tokens.surface_color,
+                border: `1px solid ${tokens.divider_color}`,
+                borderRadius: `${radius}px`,
+              }}
+            />
+          ))}
+        </Box>
+        <Box
+          sx={{
+            height: 6,
+            width: 36,
+            borderRadius: 3,
+            backgroundColor: tokens.primary_color,
+          }}
+        />
+      </Box>
+    </Box>
+  )
+}
+
+function WarmPaperPreview({
+  tokens,
+  radius,
+  sidebarWidth,
+}: PresetPreviewProps) {
+  const bento = {
+    backgroundColor: tokens.surface_color,
+    border: `1px solid ${tokens.divider_color}`,
+    borderRadius: `${radius}px`,
+    boxShadow: '0 1px 3px rgba(24, 28, 35, 0.08)',
+  }
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        height: 104,
+        gap: 0.75,
+        p: 0.75,
+        backgroundColor: tokens.background_color,
+        border: `1px solid ${tokens.divider_color}`,
+        borderRadius: 2,
+      }}
+    >
+      <Box
+        sx={{
+          width: sidebarWidth,
+          flexShrink: 0,
+          backgroundColor: tokens.sidebar_color,
+          border: `1px solid ${tokens.divider_color}`,
+          borderRadius: `${radius}px`,
+          p: 0.75,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0.5,
+        }}
+      >
+        <Box
+          sx={{
+            height: 5,
+            width: '65%',
+            borderRadius: 999,
+            backgroundColor: tokens.primary_color,
+          }}
+        />
+        {NAV_LINES.slice(0, 2).map((line) => (
+          <Box
+            key={line.id}
+            sx={{
+              height: 6,
+              borderRadius: 999,
+              backgroundColor: tokens.primary_text,
+              opacity: 0.14,
+            }}
+          />
+        ))}
+      </Box>
+      <Box
+        sx={{
+          flex: 1,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gridTemplateRows: '1.2fr 1fr',
+          gap: 0.75,
+        }}
+      >
+        <Box sx={{ ...bento, gridColumn: 'span 2' }} />
+        <Box sx={bento} />
+        <Box sx={bento} />
+      </Box>
+    </Box>
+  )
+}
+
+function CoolSlatePreview({ tokens, sidebarWidth }: PresetPreviewProps) {
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: 104,
+        backgroundColor: tokens.background_color,
+        border: `1px solid ${tokens.divider_color}`,
+        borderRadius: 1,
+        overflow: 'hidden',
+      }}
+    >
+      <Box
+        sx={{
+          height: 14,
+          flexShrink: 0,
+          px: 0.75,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 0.5,
+          backgroundColor: tokens.surface_color,
+          borderBottom: `1px solid ${tokens.divider_color}`,
+        }}
+      >
+        <Box
+          sx={{
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            backgroundColor: tokens.primary_color,
+          }}
+        />
+        <Box
+          sx={{
+            height: 4,
+            width: '30%',
+            borderRadius: 1,
+            backgroundColor: tokens.primary_text,
+            opacity: 0.6,
+          }}
+        />
+      </Box>
+      <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
+        <Box
+          sx={{
+            width: sidebarWidth,
+            flexShrink: 0,
+            p: 0.75,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 0.5,
+            backgroundColor: tokens.sidebar_color,
+            borderRight: `1px solid ${tokens.divider_color}`,
+          }}
+        >
+          {NAV_LINES.map((line) => (
+            <Box
+              key={line.id}
+              sx={{
+                height: 4,
+                width: line.width,
+                borderRadius: 1,
+                backgroundColor: tokens.primary_text,
+                opacity: 0.3,
+              }}
+            />
+          ))}
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0, p: 0.75 }}>
+          <Box
+            sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.75 }}
+          >
+            {['panel-a', 'panel-b'].map((id) => (
+              <Box
+                key={id}
+                sx={{
+                  height: 22,
+                  backgroundColor: tokens.surface_color,
+                  border: `1px solid ${tokens.divider_color}`,
+                  borderRadius: 0.5,
+                }}
+              />
+            ))}
+          </Box>
+          <Box sx={{ mt: 0.5 }}>
+            {TABLE_ROWS.map((id) => (
+              <Box
+                key={id}
+                sx={{
+                  height: 9,
+                  borderBottom: `1px solid ${tokens.divider_color}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                }}
+              >
+                <Box
+                  sx={{
+                    height: 3,
+                    flex: 1,
+                    borderRadius: 1,
+                    backgroundColor: tokens.primary_text,
+                    opacity: 0.22,
+                  }}
+                />
+                <Box
+                  sx={{
+                    height: 3,
+                    width: '18%',
+                    borderRadius: 1,
+                    backgroundColor: tokens.primary_color,
+                    opacity: 0.5,
+                  }}
+                />
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      </Box>
+    </Box>
+  )
+}
+
+function SkinPreviewArt(props: PresetPreviewProps) {
+  if (props.preset === 'warm-paper') return <WarmPaperPreview {...props} />
+  if (props.preset === 'cool-slate') return <CoolSlatePreview {...props} />
+  return <ClassicPreview {...props} />
+}
 
 interface Props {
   skin: SkinPackage
@@ -100,97 +418,17 @@ export function SkinPreviewCard({
       >
         <Box
           sx={{
-            display: 'flex',
             height: 104,
-            backgroundColor: tokens.background_color,
-            border: `1px solid ${tokens.divider_color}`,
-            borderRadius: 1.5,
-            overflow: 'hidden',
+            display: 'flex',
+            '& > *': { width: '100%' },
           }}
         >
-          <Box
-            sx={{
-              width: sidebarWidth,
-              flexShrink: 0,
-              backgroundColor: tokens.sidebar_color,
-              borderRight: `1px solid ${tokens.divider_color}`,
-              p: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0.75,
-            }}
-          >
-            <Box
-              sx={{
-                height: 6,
-                width: '70%',
-                borderRadius: 1,
-                backgroundColor: tokens.primary_color,
-              }}
-            />
-            {[
-              { id: 'nav-a', width: '85%' },
-              { id: 'nav-b', width: '60%' },
-              { id: 'nav-c', width: '85%' },
-            ].map((line) => (
-              <Box
-                key={line.id}
-                sx={{
-                  height: 4,
-                  width: line.width,
-                  borderRadius: 1,
-                  backgroundColor: tokens.primary_text,
-                  opacity: 0.35,
-                }}
-              />
-            ))}
-          </Box>
-          <Box
-            sx={{
-              flex: 1,
-              p: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0.75,
-            }}
-          >
-            <Box
-              sx={{
-                height: 6,
-                width: '45%',
-                borderRadius: 1,
-                backgroundColor: tokens.primary_text,
-                opacity: 0.75,
-              }}
-            />
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 0.75,
-                flex: 1,
-              }}
-            >
-              {['card-a', 'card-b'].map((id) => (
-                <Box
-                  key={id}
-                  sx={{
-                    backgroundColor: tokens.surface_color,
-                    border: `1px solid ${tokens.divider_color}`,
-                    borderRadius: `${radius}px`,
-                  }}
-                />
-              ))}
-            </Box>
-            <Box
-              sx={{
-                height: 6,
-                width: 36,
-                borderRadius: 3,
-                backgroundColor: tokens.primary_color,
-              }}
-            />
-          </Box>
+          <SkinPreviewArt
+            preset={resolveSkinUiPreset(skin)}
+            tokens={tokens}
+            radius={radius}
+            sidebarWidth={sidebarWidth}
+          />
         </Box>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1.25 }}>

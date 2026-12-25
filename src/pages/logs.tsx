@@ -20,8 +20,10 @@ import { useClashLog } from '@/hooks/use-clash-log'
 import { useLogData } from '@/hooks/use-log-data'
 import { usePageSearch } from '@/hooks/use-page-search'
 import { useVisibility } from '@/hooks/use-visibility'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 
-const LogPage = () => {
+const ClassicLogPage = () => {
   const { t } = useTranslation()
   const pageVisible = useVisibility()
   const [clashLog, setClashLog] = useClashLog()
@@ -190,6 +192,14 @@ const LogPage = () => {
       )}
     </BasePage>
   )
+}
+
+const LogPage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="logs" preset={preset} />
+  }
+  return <ClassicLogPage />
 }
 
 export default LogPage

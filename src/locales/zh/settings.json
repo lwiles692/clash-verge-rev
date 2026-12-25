@@ -263,6 +263,7 @@
           "cardRadius": "卡片圆角",
           "sidebarWidth": "侧栏宽度",
           "fontFamily": "字体",
+          "layoutPreset": "布局预设",
           "customCss": "自定义 CSS",
           "primaryColor": "主色",
           "secondaryColor": "辅色",
@@ -301,7 +302,8 @@
             "nameRequired": "请填写名称。",
             "cardRadius": "卡片圆角需为 0 到 32 之间的整数。",
             "sidebarWidth": "侧栏宽度需为 160 到 320 之间的整数。",
-            "invalidColor": "颜色需使用 hex（#RRGGBB）、rgb()/rgba() 或 hsl()/hsla() 格式。"
+            "invalidColor": "颜色需使用 hex（#RRGGBB）、rgb()/rgba() 或 hsl()/hsla() 格式。",
+            "layoutPreset": "布局预设必须是经典、暖纸或冷岩之一。"
           }
         },
         "confirmDelete": {

@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+
+import type {
+  ProxyGroupView_Serialize,
+  ProxyMemberRef,
+  ProxyNodeView_Serialize,
+  ProxyViewV1_Serialize,
+} from '@/services/bindings'
+
+import { projectSkinProxyGroups } from './proxy-groups'
+
+const capabilities = {
+  udp: false,
+  xudp: false,
+  tfo: false,
+  mptcp: false,
+  smux: false,
+}
+
+const node: ProxyNodeView_Serialize = {
+  recordId: 'n1',
+  name: 'Node A',
+  type: 'Shadowsocks',
+  history: [],
+  source: { kind: 'core', proxyName: 'Node A' },
+  ...capabilities,
+}
+
+const group = (
+  name: string,
+  members: ProxyMemberRef[],
+  overrides: Partial<ProxyGroupView_Serialize> = {},
+): ProxyGroupView_Serialize => ({
+  name,
+  type: 'Selector',
+  history: [],
+  members,
+  ...capabilities,
+  ...overrides,
+})
+
+const view = (
+  groups: ProxyGroupView_Serialize[],
+  global: ProxyGroupView_Serialize | null = null,
+): ProxyViewV1_Serialize => ({
+  schemaVersion: 1,
+  orderSource: 'runtime',
+  providerState: 'ready',
+  global,
+  direct: null,
+  groups,
+  records: { n1: node },
+  standalone: [],
+  providers: [],
+})
+
+const nodeMember: ProxyMemberRef = {
+  kind: 'node',
+  name: 'Node A',
+  recordId: 'n1',
+}
+
+describe('projectSkinProxyGroups', () => {
+  it('projects rule-mode groups with resolved members and skips hidden ones', () => {
+    const proxy = view(
+      [
+        group('Proxy', [nodeMember]),
+        group('Hidden', [nodeMember], { hidden: true }),
+      ],
+      group('GLOBAL', [nodeMember]),
+    )
+
+    const projected = projectSkinProxyGroups(proxy, 'rule')
+
+    expect(projected.map((entry) => entry.group.name)).toEqual(['Proxy'])
+    expect(projected[0].members).toHaveLength(1)
+    expect(projected[0].members[0].index).toBe(0)
+    expect(projected[0].members[0].member.kind).toBe('node')
+  })
+
+  it('falls back to GLOBAL in rule mode when no groups are defined', () => {
+    const proxy = view([], group('GLOBAL', [nodeMember]))
+
+    const projected = projectSkinProxyGroups(proxy, 'rule')
+
+    expect(projected.map((entry) => entry.group.name)).toEqual(['GLOBAL'])
+  })
+
+  it('projects GLOBAL plus the current sub-group in global mode', () => {
+    const subGroup = group('Proxy', [nodeMember])
+    const global = group('GLOBAL', [{ kind: 'group', name: 'Proxy' }], {
+      now: 'Proxy',
+    })
+    const proxy = view([subGroup], global)
+
+    const projected = projectSkinProxyGroups(proxy, 'global')
+
+    expect(projected.map((entry) => entry.group.name)).toEqual([
+      'GLOBAL',
+      'Proxy',
+    ])
+  })
+
+  it('projects only GLOBAL when its selection is a node', () => {
+    const global = group('GLOBAL', [nodeMember], { now: 'Node A' })
+    const proxy = view([group('Proxy', [nodeMember])], global)
+
+    expect(
+      projectSkinProxyGroups(proxy, 'global').map((entry) => entry.group.name),
+    ).toEqual(['GLOBAL'])
+  })
+
+  it('projects nothing for direct mode, unknown modes or missing data', () => {
+    const proxy = view(
+      [group('Proxy', [nodeMember])],
+      group('GLOBAL', [nodeMember]),
+    )
+
+    expect(projectSkinProxyGroups(proxy, 'direct')).toEqual([])
+    expect(projectSkinProxyGroups(proxy, undefined)).toEqual([])
+    expect(projectSkinProxyGroups(undefined, 'rule')).toEqual([])
+  })
+})

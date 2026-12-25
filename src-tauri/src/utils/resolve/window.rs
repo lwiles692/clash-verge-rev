@@ -15,27 +15,28 @@ use clash_verge_logging::{Type, logging_error};
 const DARK_BACKGROUND_COLOR: Color = Color(46, 48, 61, 255); // #2E303D
 const LIGHT_BACKGROUND_COLOR: Color = Color(245, 245, 245, 255); // #F5F5F5
 
-const DEFAULT_WIDTH: f64 = 940.0;
-const DEFAULT_HEIGHT: f64 = 700.0;
+const DEFAULT_WIDTH: f64 = 1080.0;
+const DEFAULT_HEIGHT: f64 = 740.0;
 
-const MINIMAL_WIDTH: f64 = 520.0;
-const MINIMAL_HEIGHT: f64 = 520.0;
+const MINIMAL_WIDTH: f64 = 860.0;
+const MINIMAL_HEIGHT: f64 = 600.0;
 
 #[cfg(target_os = "linux")]
 const DEFAULT_DECORATIONS: bool = false;
 #[cfg(not(target_os = "linux"))]
 const DEFAULT_DECORATIONS: bool = true;
 
-const fn restored_window_size_is_too_small(width: u32, height: u32) -> bool {
-    width < MINIMAL_WIDTH as u32 || height < MINIMAL_HEIGHT as u32
+const fn restored_window_size_is_too_small(width: f64, height: f64) -> bool {
+    width < MINIMAL_WIDTH || height < MINIMAL_HEIGHT
 }
 
 fn restore_default_size_if_needed(window: &WebviewWindow) {
-    let Ok(size) = window.outer_size() else {
+    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
         return;
     };
+    let logical = size.to_logical::<f64>(scale);
 
-    if !restored_window_size_is_too_small(size.width, size.height) {
+    if !restored_window_size_is_too_small(logical.width, logical.height) {
         return;
     }
 

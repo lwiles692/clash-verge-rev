@@ -64,6 +64,8 @@ import {
 } from '@/services/profiles'
 import { revalidateQuery, useQuery } from '@/services/query-client'
 import { useThemeMode } from '@/services/states'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 import {
   useProfileLoadingCache,
   useProfileUpdates,
@@ -77,7 +79,7 @@ const profilePointerSensor = PointerSensor.configure({
   activationConstraints: () => undefined,
 })
 
-const ProfilePage = () => {
+const ClassicProfilePage = () => {
   const { t } = useTranslation()
   const [url, setUrl] = useState('')
   const [profileDndRevision, setProfileDndRevision] = useState(0)
@@ -842,6 +844,14 @@ const ProfilePage = () => {
       <ConfigViewer ref={configRef} />
     </BasePage>
   )
+}
+
+const ProfilePage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="profiles" preset={preset} />
+  }
+  return <ClassicProfilePage />
 }
 
 export default ProfilePage

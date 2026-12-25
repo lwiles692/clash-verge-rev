@@ -37,6 +37,8 @@ import { useVerge } from '@/hooks/use-verge'
 import { entry_lightweight_mode } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
+import { SkinPage } from '@/skins/registry'
+import { useActiveSkinPreset } from '@/skins/shared/use-skin-preset'
 import { openExternalUrl } from '@/utils/open-external-url'
 
 const preloadTestCard = () =>
@@ -227,7 +229,7 @@ const HomeSettingsDialog = ({
   )
 }
 
-const HomePage = () => {
+const ClassicHomePage = () => {
   const { t } = useTranslation()
   const { verge } = useVerge()
   const { current, mutateProfiles } = useProfiles()
@@ -389,6 +391,14 @@ const ClashModeEnhancedCard = () => {
       <ClashModeCard />
     </EnhancedCard>
   )
+}
+
+const HomePage = () => {
+  const preset = useActiveSkinPreset()
+  if (preset !== 'classic') {
+    return <SkinPage page="home" preset={preset} />
+  }
+  return <ClassicHomePage />
 }
 
 export default HomePage

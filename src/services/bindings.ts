@@ -1099,12 +1099,14 @@ export type SkinLayoutTokens_Deserialize = {
   card_radius: number
   font_family?: string | null
   sidebar_width?: number | null
+  preset?: SkinUiPreset | null
 }
 
 export type SkinLayoutTokens_Serialize = {
   card_radius: number
   font_family: string | null
   sidebar_width: number | null
+  preset: SkinUiPreset | null
 }
 
 export type SkinPackage = SkinPackage_Serialize | SkinPackage_Deserialize
@@ -1154,6 +1156,8 @@ export type SkinPaletteTokens = {
   scroller_color: string
   window_border_color: string
 }
+
+export type SkinUiPreset = 'classic' | 'warm-paper' | 'cool-slate'
 
 export type SystemInfo = {
   system_name: string
