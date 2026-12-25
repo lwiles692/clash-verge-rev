@@ -16,6 +16,7 @@ import { restartCore, updateProfile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { useQuery } from '@/services/query-client'
+import { resolveSkinCurrentNode } from '@/skins/shared/current-node'
 import {
   formatBytes,
   formatLatency,
@@ -418,6 +419,7 @@ export const Home = () => {
     queryFn: getVersion,
   })
 
+  const { proxyView } = useProxiesData()
   const { groups, delaysByGroup } = useSkinProxies()
   const [restartOpen, setRestartOpen] = useState(false)
   const [restarting, setRestarting] = useState(false)
@@ -432,18 +434,14 @@ export const Home = () => {
         : text.modeRule
 
   const primaryGroup = groups[0]
-  const currentNodeName = primaryGroup?.group.now ?? ''
   const currentNode = useMemo(
-    () =>
-      primaryGroup?.members.find(
-        (entry) => entry.member.ref.name === currentNodeName,
-      )?.member,
-    [currentNodeName, primaryGroup],
+    () => resolveSkinCurrentNode(proxyView, primaryGroup?.group),
+    [primaryGroup, proxyView],
   )
-  const nodeDelay =
-    primaryGroup && currentNode
-      ? (delaysByGroup.get(primaryGroup.group.name)?.of(currentNode) ?? -1)
-      : -1
+  const currentNodeName = currentNode?.name ?? ''
+  const nodeDelay = currentNode
+    ? (delaysByGroup.get(currentNode.groupName)?.of(currentNode.member) ?? -1)
+    : -1
   const nodeTone = getLatencyTone(nodeDelay)
   const nodeLatencyClass =
     nodeTone === 'good'

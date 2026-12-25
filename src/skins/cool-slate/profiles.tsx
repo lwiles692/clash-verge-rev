@@ -17,7 +17,6 @@ import {
   deleteProfile,
   enhanceProfiles,
   getRuntimeLogs,
-  importProfile,
   readProfileFile,
   saveProfileFile,
   updateProfile,
@@ -27,6 +26,8 @@ import { showNotice } from '@/services/notice-service'
 import { selectProfile } from '@/services/profiles'
 import { revalidateQuery, useQuery } from '@/services/query-client'
 import { formatBytes } from '@/skins/shared/format'
+import { importProfileWithRetry } from '@/skins/shared/import-profile'
+import { SkinProfileActions } from '@/skins/shared/skin-profile-actions'
 import { isValidUrl } from '@/utils/network'
 
 import { CsIcon } from './icons'
@@ -137,6 +138,7 @@ const ProfileCard = ({
   onEditFile,
   onUpdate,
   onDelete,
+  onSaved,
 }: {
   item: IProfileItem
   active: boolean
@@ -146,6 +148,7 @@ const ProfileCard = ({
   onEditFile: () => void
   onUpdate: () => void
   onDelete: () => void
+  onSaved: (prev?: string, curr?: string) => void
 }) => {
   const text = useSurgeText()
   const zh = useSurgeChinese()
@@ -243,6 +246,13 @@ const ProfileCard = ({
           <button type="button" className="cs-tiny-btn" onClick={onEditInfo}>
             {text('信息', 'Info')}
           </button>
+          <SkinProfileActions
+            item={item}
+            className="cs-tiny-btn"
+            label={text('更多', 'More')}
+            onEditInfo={onEditInfo}
+            onSaved={onSaved}
+          />
           <button
             type="button"
             className="cs-tiny-btn cs-danger"
@@ -411,7 +421,7 @@ export const Profiles = () => {
     }
     setImporting(true)
     try {
-      await mutate(() => importProfile(submittedUrl), {
+      await mutate(() => importProfileWithRetry(submittedUrl), {
         id: 'import-profile',
         errorNotice: false,
         revalidate: [['getProfiles']],
@@ -571,6 +581,15 @@ export const Profiles = () => {
         <button
           type="button"
           className="cs-ghost-btn"
+          onClick={() => {
+            void onEnhance()
+          }}
+        >
+          {text('重新激活', 'Reactivate')}
+        </button>
+        <button
+          type="button"
+          className="cs-ghost-btn"
           disabled={updatingAll}
           onClick={() => {
             void onUpdateAll()
@@ -643,6 +662,11 @@ export const Profiles = () => {
                   if (item.uid) void updateOne(item.uid, true)
                 }}
                 onDelete={() => setPendingDelete(item)}
+                onSaved={(prev, curr) => {
+                  if (prev !== curr && current?.uid === item.uid) {
+                    void onEnhance()
+                  }
+                }}
               />
             )
           })}

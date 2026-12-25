@@ -15,6 +15,7 @@ import {
   formatBytes,
   formatSpeed,
 } from '@/skins/shared/format'
+import { SkinConnectionRuleButton } from '@/skins/shared/skin-connection-rule'
 import { useSkinTelemetry } from '@/skins/shared/use-skin-telemetry'
 
 import { CsIcon } from './icons'
@@ -443,6 +444,10 @@ export const Connections = () => {
                 </div>
               </div>
               <div className="cs-panel-header" style={{ paddingTop: 0 }}>
+                <SkinConnectionRuleButton
+                  connection={selected}
+                  className="cs-ghost-btn"
+                />
                 <button
                   type="button"
                   className="cs-ghost-btn"

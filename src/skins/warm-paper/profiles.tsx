@@ -25,7 +25,6 @@ import {
   deleteProfile,
   enhanceProfiles,
   getRuntimeLogs,
-  importProfile,
   updateProfile,
 } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
@@ -37,6 +36,8 @@ import {
 } from '@/services/profiles'
 import { revalidateQuery, useQuery } from '@/services/query-client'
 import { formatBytes } from '@/skins/shared/format'
+import { importProfileWithRetry } from '@/skins/shared/import-profile'
+import { SkinProfileActions } from '@/skins/shared/skin-profile-actions'
 import { isValidUrl } from '@/utils/network'
 
 import { useWpText } from './i18n'
@@ -175,7 +176,7 @@ export const Profiles = () => {
     }
     setLoading(true)
     try {
-      await mutate(() => importProfile(submitted), {
+      await mutate(() => importProfileWithRetry(submitted), {
         id: 'import-profile',
         errorNotice: false,
       })
@@ -283,6 +284,13 @@ export const Profiles = () => {
 
   const headerActions = (
     <>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        onClick={() => void enhance()}
+      >
+        {text.profileReactivate}
+      </button>
       <button
         type="button"
         className={`btn btn-secondary${updatingAll ? ' is-loading' : ''}`}
@@ -530,6 +538,17 @@ export const Profiles = () => {
                       {text.profileUpdate}
                     </button>
                   ) : null}
+                  <SkinProfileActions
+                    item={item}
+                    className="btn btn-ghost btn-sm"
+                    label={text.profileMore}
+                    onEditInfo={() => viewerRef.current?.edit(item)}
+                    onSaved={(prev, curr) => {
+                      if (prev !== curr && profiles?.current === item.uid) {
+                        void enhance()
+                      }
+                    }}
+                  />
                   {isProtected ? null : (
                     <button
                       type="button"

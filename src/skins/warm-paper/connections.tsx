@@ -18,6 +18,7 @@ import {
   connectionHost,
 } from '@/skins/shared/connection-summary'
 import { formatBytes, formatSpeed } from '@/skins/shared/format'
+import { SkinConnectionRuleButton } from '@/skins/shared/skin-connection-rule'
 
 import { useWpText } from './i18n'
 import { EmptyState, Icon, Modal, PageHeader, Segmented } from './primitives'
@@ -618,6 +619,10 @@ export const Connections = () => {
                 </div>
               </dl>
               <div className="insp-actions">
+                <SkinConnectionRuleButton
+                  connection={selected}
+                  className="btn btn-secondary btn-sm"
+                />
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
