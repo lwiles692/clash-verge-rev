@@ -2242,3 +2242,60 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.cs-root {
+  --dialog-surface: var(--bg-surface);
+  --dialog-field: var(--bg-subtle);
+  --dialog-hover: var(--bg-hover);
+  --dialog-radius: var(--r-control);
+  --dialog-danger: var(--red);
+  --dialog-shadow: 0 16px 48px rgba(12, 20, 38, 0.22);
+}
+.cs-root .cs-modal {
+  margin: auto;
+  padding: 0;
+  inline-size: 470px;
+  max-inline-size: calc(100vw - 36px);
+  max-block-size: calc(100dvh - 36px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-panel);
+  color: var(--text-primary);
+  background: var(--dialog-surface);
+  box-shadow: var(--dialog-shadow);
+}
+.cs-root .cs-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cs-root .cs-modal::backdrop {
+  background: rgba(18, 28, 45, 0.28);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.cs-root.cs-dark .cs-modal::backdrop,
+[data-theme-mode="dark"] .cs-root .cs-modal::backdrop {
+  background: rgba(0, 0, 0, 0.54);
+}
+.cs-root .modal-head,
+.cs-root .modal-footer {
+  padding: 12px 18px;
+  background: var(--bg-subtle);
+}
+.cs-root .modal-head {
+  border-bottom: 1px solid var(--border-hairline);
+}
+.cs-root .modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.cs-root .modal-body {
+  padding: 16px 18px;
+  overflow: auto;
+}
+.cs-root .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--border-hairline);
+}

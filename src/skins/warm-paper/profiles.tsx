@@ -2,42 +2,27 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
 import dayjs from 'dayjs'
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ComponentProps,
-} from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import type { DialogRef } from '@/components/base'
-import { ProfileMore } from '@/components/profile/profile-more'
-import {
-  ProfileViewer,
-  type ProfileViewerRef,
-} from '@/components/profile/profile-viewer'
-import { ConfigViewer } from '@/components/setting/mods/config-viewer'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useSystemState } from '@/hooks/use-system-state'
 import {
   createProfile,
   deleteProfile,
-  enhanceProfiles,
   getRuntimeLogs,
-  updateProfile,
+  viewProfile,
 } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import {
-  getProfileSwitch,
-  selectProfile,
-  subscribeProfileSwitch,
-} from '@/services/profiles'
-import { revalidateQuery, useQuery } from '@/services/query-client'
+import { getProfileSwitch, selectProfile } from '@/services/profiles'
+import { useQuery } from '@/services/query-client'
 import { formatBytes } from '@/skins/shared/format'
-import { importProfileWithRetry } from '@/skins/shared/import-profile'
 import { SkinProfileActions } from '@/skins/shared/skin-profile-actions'
+import {
+  importSkinProfile,
+  useProfileOperations,
+} from '@/skins/shared/use-profile-operations'
 import { isValidUrl } from '@/utils/network'
 
 import { useWpText } from './i18n'
@@ -81,16 +66,22 @@ export const Profiles = () => {
   const [updatingAll, setUpdatingAll] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<IProfileItem | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [enhanceFailed, setEnhanceFailed] = useState(false)
+  const operations = useProfileOperations()
+  const {
+    open,
+    menu,
+    profileSwitch,
+    enhance,
+    enhanceFailed,
+    reactivate,
+    reactivating,
+    updatingIds,
+    updateOne,
+  } = operations
+  const { t } = useTranslation()
+  const [logsOpen, setLogsOpen] = useState(false)
   const { runningMode } = useSystemState()
-  const profileSwitch = useSyncExternalStore(
-    subscribeProfileSwitch,
-    getProfileSwitch,
-  )
   const displayedUid = profileSwitch?.profile ?? profiles?.current
-  const viewerRef = useRef<ProfileViewerRef>(null)
-  const configRef = useRef<DialogRef>(null)
-
   const { data: chainLogs = {} } = useQuery({
     queryKey: ['getRuntimeLogs'],
     queryFn: getRuntimeLogs,
@@ -103,27 +94,6 @@ export const Profiles = () => {
   )
   const activeItem =
     profileItems.find((item) => item.uid === profiles?.current) ?? current
-
-  const enhance = useCallback(async () => {
-    try {
-      const result = await mutate(() => enhanceProfiles(), {
-        id: 'enhance-profiles',
-        errorNotice: false,
-      })
-      if (!result.ok || result.value !== true) {
-        setEnhanceFailed(true)
-        showNotice.error(text.enhanceFailed)
-        return false
-      }
-      setEnhanceFailed(false)
-      void revalidateQuery(['getRuntimeLogs']).catch(() => {})
-      return true
-    } catch (error) {
-      setEnhanceFailed(true)
-      showNotice.error(error)
-      return false
-    }
-  }, [text.enhanceFailed])
 
   useEffect(() => {
     const importFiles = async (paths: string[]) => {
@@ -149,8 +119,7 @@ export const Profiles = () => {
           revalidate: [['getProfiles']],
         })
       }
-      await enhance().catch(console.error)
-      await mutateProfiles()
+      await enhance()
     }
 
     const unlisten = getCurrentWindow()
@@ -164,7 +133,7 @@ export const Profiles = () => {
     return () => {
       void unlisten.then((cleanup) => cleanup?.()).catch(console.warn)
     }
-  }, [enhance, mutateProfiles, text.profileOnlyYaml])
+  }, [enhance, text.profileOnlyYaml])
 
   const handleImport = async () => {
     if (loading) return
@@ -176,13 +145,9 @@ export const Profiles = () => {
     }
     setLoading(true)
     try {
-      await mutate(() => importProfileWithRetry(submitted), {
-        id: 'import-profile',
-        errorNotice: false,
-      })
+      if (!(await importSkinProfile(submitted))) return
       setUrl((current) => (current.trim() === submitted ? '' : current))
-      await enhance().catch(console.error)
-      await mutateProfiles()
+      await enhance()
     } catch (error) {
       showNotice.error(error)
     } finally {
@@ -199,19 +164,6 @@ export const Profiles = () => {
     }
   }
 
-  const handleUpdate = async (uid: string | null) => {
-    if (!uid) return
-    try {
-      await mutate(() => updateProfile(uid), {
-        id: `update-profile:${uid}`,
-        errorNotice: false,
-      })
-      await mutateProfiles()
-    } catch (error) {
-      showNotice.error(error)
-    }
-  }
-
   const handleUpdateAll = async () => {
     const targets = profileItems
       .filter((item) => item.type === 'remote' && !!item.uid)
@@ -219,25 +171,15 @@ export const Profiles = () => {
       .filter((uid): uid is string => !!uid)
     if (targets.length === 0) return
     setUpdatingAll(true)
-    const failures: unknown[] = []
+    let failures = 0
     try {
-      for (const uid of targets) {
-        try {
-          await mutate(() => updateProfile(uid), {
-            id: `update-profile:${uid}`,
-            errorNotice: false,
-          })
-        } catch (error) {
-          failures.push(error)
-        }
-      }
-      if (failures.length > 0) {
+      for (const uid of targets) if (!(await updateOne(uid, false))) failures++
+      if (failures > 0) {
         showNotice.error(
-          `${text.updateAllPartial} ${failures.length}/${targets.length}`,
+          `${text.updateAllPartial} ${failures}/${targets.length}`,
         )
       }
     } finally {
-      await mutateProfiles().catch(console.error)
       setUpdatingAll(false)
     }
   }
@@ -250,7 +192,10 @@ export const Profiles = () => {
   const handleDelete = async () => {
     const target = pendingDelete?.uid
     if (!target) return
-    if (target === profiles?.current || target === profileSwitch?.profile) {
+    if (
+      target === profiles?.current ||
+      target === getProfileSwitch()?.profile
+    ) {
       showNotice.error(text.deleteProfileActive)
       setPendingDelete(null)
       return
@@ -287,7 +232,8 @@ export const Profiles = () => {
       <button
         type="button"
         className="btn btn-secondary"
-        onClick={() => void enhance()}
+        disabled={reactivating || !!profileSwitch}
+        onClick={reactivate}
       >
         {text.profileReactivate}
       </button>
@@ -305,20 +251,13 @@ export const Profiles = () => {
       <button
         type="button"
         className="btn btn-primary"
-        onClick={() => viewerRef.current?.create()}
+        onClick={() => open({ kind: 'info' })}
       >
         <Icon name="plus" />
         {text.newProfile}
       </button>
     </>
   )
-
-  const mergeSave: ComponentProps<typeof ProfileMore>['onSave'] = (
-    prev,
-    curr,
-  ) => {
-    if (prev !== curr) void enhance()
-  }
 
   return (
     <div className="content" style={{ paddingTop: 22, paddingBottom: 22 }}>
@@ -369,7 +308,7 @@ export const Profiles = () => {
         <button
           type="button"
           className="btn btn-ghost btn-sm"
-          onClick={() => configRef.current?.open()}
+          onClick={() => open({ kind: 'runtime' })}
         >
           <Icon name="file" />
           {text.runtimePreview}
@@ -434,7 +373,10 @@ export const Profiles = () => {
                   type="button"
                   className="btn btn-secondary btn-sm"
                   style={{ minInlineSize: 84 }}
-                  onClick={() => void handleUpdate(activeItem.uid)}
+                  disabled={updatingIds.includes(activeItem.uid ?? '')}
+                  onClick={() => {
+                    if (activeItem.uid) void updateOne(activeItem.uid, true)
+                  }}
                 >
                   {text.updateNow}
                 </button>
@@ -452,7 +394,7 @@ export const Profiles = () => {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => viewerRef.current?.create()}
+                onClick={() => open({ kind: 'info' })}
               >
                 {text.newProfile}
               </button>
@@ -478,6 +420,7 @@ export const Profiles = () => {
           const expire = expiryText(item.extra?.expire, text)
           return (
             <article
+              onContextMenu={(e) => menu(item, e)}
               key={item.uid}
               className={`profile-card${isCurrent ? ' is-current' : ''}`}
             >
@@ -525,7 +468,7 @@ export const Profiles = () => {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => viewerRef.current?.edit(item)}
+                    onClick={() => open({ kind: 'info', item })}
                   >
                     {text.profileEditing}
                   </button>
@@ -533,22 +476,22 @@ export const Profiles = () => {
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      onClick={() => void handleUpdate(item.uid)}
+                      disabled={updatingIds.includes(item.uid ?? '')}
+                      onClick={() => {
+                        if (item.uid) void updateOne(item.uid, true)
+                      }}
                     >
                       {text.profileUpdate}
                     </button>
                   ) : null}
-                  <SkinProfileActions
-                    item={item}
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
                     className="btn btn-ghost btn-sm"
-                    label={text.profileMore}
-                    onEditInfo={() => viewerRef.current?.edit(item)}
-                    onSaved={(prev, curr) => {
-                      if (prev !== curr && profiles?.current === item.uid) {
-                        void enhance()
-                      }
-                    }}
-                  />
+                    onClick={(e) => menu(item, e)}
+                  >
+                    {text.profileMore}
+                  </button>
                   {isProtected ? null : (
                     <button
                       type="button"
@@ -572,33 +515,85 @@ export const Profiles = () => {
         <span className="count-text">{text.extensionsNote}</span>
       </div>
       <div className="profile-grid-2">
-        <div className="ext-slot">
-          <ProfileMore id="Merge" onSave={mergeSave} />
-        </div>
-        <div className="ext-slot">
-          <ProfileMore
-            id="Script"
-            logInfo={chainLogs.Script}
-            onSave={mergeSave}
-          />
-        </div>
+        {(['Merge', 'Script'] as const).map((id) => (
+          <div key={id} className="profile-extension">
+            <strong>
+              {t(
+                id === 'Merge'
+                  ? 'profiles.components.more.global.merge'
+                  : 'profiles.components.more.global.script',
+              )}
+            </strong>
+            <div className="skin-row">
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  open({
+                    kind: id === 'Merge' ? 'global-merge' : 'global-script',
+                  })
+                }
+              >
+                {t('shared.actions.edit')}
+              </button>
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  void mutate(() => viewProfile(id), {
+                    id: 'view-profile',
+                  }).catch(() => {})
+                }
+              >
+                {t('profiles.components.menu.openFile')}
+              </button>
+              {id === 'Script' && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setLogsOpen(true)}
+                >
+                  {chainLogs.Script?.some(([level]) => level === 'exception')
+                    ? '⚠ '
+                    : ''}
+                  {t('profiles.modals.logViewer.title')}
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
-
-      <ProfileViewer
-        ref={viewerRef}
-        onChange={(isActivating) => {
-          void (async () => {
-            try {
-              await mutateProfiles()
-              if (isActivating) await enhance()
-            } catch (error) {
-              showNotice.error(error)
-            }
-          })()
-        }}
+      <Modal
+        open={logsOpen}
+        title={t('profiles.modals.logViewer.title')}
+        size={740}
+        onClose={() => setLogsOpen(false)}
+        footer={
+          <button
+            className="btn btn-secondary"
+            onClick={() => setLogsOpen(false)}
+          >
+            {t('shared.actions.close')}
+          </button>
+        }
+      >
+        <pre
+          style={{
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            userSelect: 'text',
+          }}
+        >
+          {chainLogs.Script?.map(
+            ([level, line]) => '[' + level + '] ' + line,
+          ).join('\n') || t('shared.statuses.empty')}
+        </pre>
+      </Modal>
+      <SkinProfileActions
+        Modal={Modal}
+        operations={operations}
+        current={profiles?.current}
+        onDelete={setPendingDelete}
+        onChange={() => void mutateProfiles().catch(showNotice.error)}
+        onEnhance={() => void enhance()}
       />
-      <ConfigViewer ref={configRef} />
-
       <Modal
         open={!!pendingDelete}
         title={text.deleteProfileConfirm}
@@ -612,12 +607,15 @@ export const Profiles = () => {
           </>
         }
         size={420}
-        onClose={() => setPendingDelete(null)}
+        onClose={() => {
+          if (!deleting) setPendingDelete(null)
+        }}
         footer={
           <>
             <button
               type="button"
               className="btn btn-secondary"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
             >
               {text.cancel}

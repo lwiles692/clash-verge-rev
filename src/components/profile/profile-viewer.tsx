@@ -16,12 +16,11 @@ import { useTranslation } from 'react-i18next'
 
 import { BaseDialog, Switch } from '@/components/base'
 import { useProfiles } from '@/hooks/use-profiles'
-import { createProfile, patchProfile } from '@/services/cmds'
-import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { version } from '@root/package.json'
 
 import { FileInput } from './file-input'
+import { submitProfile, MIN_UPDATE_INTERVAL } from './submit-profile'
 
 interface Props {
   onChange: (isActivating?: boolean) => void
@@ -33,9 +32,6 @@ export interface ProfileViewerRef {
 }
 
 type ProfileViewerProps = Props & { ref?: Ref<ProfileViewerRef> }
-
-// 同后端 constants::profile::MIN_UPDATE_INTERVAL
-const MIN_UPDATE_INTERVAL = 1440
 
 export function ProfileViewer({ onChange, ref }: ProfileViewerProps) {
   const { t } = useTranslation()
@@ -87,130 +83,9 @@ export function ProfileViewer({ onChange, ref }: ProfileViewerProps) {
     handleSubmit(async (form) => {
       setLoading(true)
       try {
-        if (!form.type) {
-          throw new Error(t('profiles.modals.profileForm.errors.typeRequired'))
-        }
-        if (form.type === 'remote' && !form.url) {
-          throw new Error(t('profiles.modals.profileForm.errors.urlRequired'))
-        }
-
-        const option = form.option ? { ...form.option } : undefined
-        if (option?.timeout_seconds) {
-          option.timeout_seconds = +option.timeout_seconds
-        } else if (option) {
-          option.timeout_seconds = undefined
-        }
-        if (option?.update_interval) {
-          option.update_interval = +option.update_interval
-        } else if (option) {
-          option.update_interval = undefined
-        }
-        if (option?.user_agent === '') {
-          option.user_agent = undefined
-        }
-
-        const name = form.name || `${form.type} file`
-        const item = {
-          type: form.type,
-          name,
-          desc: form.desc,
-          option,
-          ...(form.type === 'remote' ? { url: form.url } : {}),
-        }
-        const isRemote = form.type === 'remote'
-        const isUpdate = openType === 'edit'
-
-        const isActivating = isUpdate && form.uid === (profiles?.current ?? '')
-
-        // Preserve proxy settings when the remote retry succeeds through another route.
-        const originalOptions = {
-          with_proxy: form.option?.with_proxy,
-          self_proxy: form.option?.self_proxy,
-        }
-
-        if (!isRemote) {
-          if (openType === 'new') {
-            await mutate(() => createProfile(item, fileDataRef.current), {
-              id: 'create-profile',
-              errorNotice: false,
-            })
-          } else {
-            if (!form.uid) {
-              throw new Error(
-                t('profiles.modals.profileForm.errors.uidMissing'),
-              )
-            }
-            await mutate(() => patchProfile(form.uid!, item), {
-              id: 'patch-profile',
-              errorNotice: false,
-            })
-          }
-        } else {
-          try {
-            if (openType === 'new') {
-              await mutate(() => createProfile(item, fileDataRef.current), {
-                id: 'create-profile',
-                errorNotice: false,
-              })
-            } else {
-              if (!form.uid) {
-                throw new Error(
-                  t('profiles.modals.profileForm.errors.uidMissing'),
-                )
-              }
-              await mutate(() => patchProfile(form.uid!, item), {
-                id: 'patch-profile',
-                errorNotice: false,
-              })
-            }
-          } catch {
-            showNotice.info(
-              'profiles.modals.profileForm.feedback.notifications.creationRetry',
-            )
-
-            const retryItem = {
-              ...item,
-              option: {
-                ...item.option,
-                with_proxy: false,
-                self_proxy: true,
-              },
-            }
-
-            if (openType === 'new') {
-              await mutate(
-                () => createProfile(retryItem, fileDataRef.current),
-                {
-                  id: 'create-profile',
-                  errorNotice: false,
-                },
-              )
-            } else {
-              if (!form.uid) {
-                throw new Error(
-                  t('profiles.modals.profileForm.errors.uidMissing'),
-                )
-              }
-              await mutate(() => patchProfile(form.uid!, retryItem), {
-                id: 'patch-profile',
-                errorNotice: false,
-              })
-
-              await mutate(
-                () => patchProfile(form.uid!, { option: originalOptions }),
-                {
-                  id: 'patch-profile',
-                  errorNotice: false,
-                },
-              )
-            }
-
-            showNotice.success(
-              'profiles.modals.profileForm.feedback.notifications.creationSuccess',
-            )
-          }
-        }
-
+        await submitProfile(form, openType === 'edit', fileDataRef.current)
+        const isActivating =
+          openType === 'edit' && form.uid === (profiles?.current ?? '')
         setOpen(false)
         fileDataRef.current = null
 

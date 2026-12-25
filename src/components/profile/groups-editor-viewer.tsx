@@ -39,6 +39,7 @@ import { parseYamlSafe } from '@/utils/yaml'
 
 import { type GroupedVirtualItem, useGroupedItems } from './grouped-items'
 import { GroupedVirtualList } from './grouped-virtual-list'
+import { builtinProxyPolicies } from './rule-types'
 import { useSequenceDraft } from './use-sequence-draft'
 
 interface Props {
@@ -56,8 +57,6 @@ interface GroupProfile {
   'proxy-groups'?: IProxyGroupConfig[]
   'proxy-providers'?: Record<string, unknown>
 }
-
-const builtinProxyPolicies = ['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS']
 
 const PROXY_STRATEGY_LABEL_KEYS: Record<string, TranslationKey> = {
   select: 'proxies.components.enums.strategies.select',

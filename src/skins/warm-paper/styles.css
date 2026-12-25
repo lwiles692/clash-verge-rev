@@ -1491,7 +1491,8 @@
 }
 
 .wp-root .modal-card[open] {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 .wp-root .modal-card {
@@ -1501,7 +1502,7 @@
   margin: auto;
   padding: 0;
   inline-size: 480px;
-  max-inline-size: min(calc(100vw - 40px), 640px);
+  max-inline-size: calc(100vw - 40px);
   max-block-size: calc(100dvh - 40px);
   background: var(--card);
   border: 1px solid var(--border-hairline);
@@ -1521,8 +1522,12 @@
   background: rgba(0, 0, 0, 0.55);
 }
 
+.wp-root .modal-head {
+  padding: 22px 24px 8px;
+}
 .wp-root .modal-body {
-  padding: 22px 24px 18px;
+  overflow: auto;
+  padding: 0 24px 18px;
 }
 
 .wp-root .modal-title {
@@ -3233,4 +3238,21 @@
   .wp-root .spinner-inline {
     animation: none;
   }
+}
+
+.wp-root {
+  --dialog-surface: var(--card);
+  --dialog-field: var(--canvas);
+  --dialog-radius: 11px;
+  --dialog-hover: var(--fill-hover);
+  --dialog-danger: var(--red-fg);
+  --dialog-shadow: var(--shadow-dialog);
+}
+.wp-root .profile-extension {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--card-radius);
+  background: var(--card);
 }

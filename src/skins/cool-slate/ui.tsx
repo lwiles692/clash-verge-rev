@@ -7,6 +7,7 @@ import { useVerge } from '@/hooks/use-verge'
 import { showNotice } from '@/services/notice-service'
 import { formatLatency, getLatencyTone } from '@/skins/shared/format'
 import type { LatencyTone } from '@/skins/shared/format'
+import { NativeModal, type ModalProps } from '@/skins/shared/native-modal'
 
 import { CsIcon } from './icons'
 import { useSurgeText } from './text'
@@ -217,4 +218,8 @@ export const SwitchButton = ({
     className={`cs-switch-track${checked ? ' cs-on' : ''}`}
     onClick={() => onChange(!checked)}
   />
+)
+
+export const CsModal = (props: ModalProps) => (
+  <NativeModal {...props} className="cs-modal" />
 )

@@ -9,21 +9,25 @@ import {
 import { useNavigate } from 'react-router'
 import { getVersion } from 'tauri-plugin-mihomo-api'
 
+import { useGroupDelays } from '@/hooks/use-group-delays'
 import { useProfiles } from '@/hooks/use-profiles'
 import { navigationItems } from '@/pages/_navigation-meta'
-import { useAppRefreshers, useProxiesData } from '@/providers/app-data-context'
+import {
+  useAppRefreshers,
+  useProxiesData,
+  useRulesData,
+} from '@/providers/app-data-context'
 import { restartCore, updateProfile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { useQuery } from '@/services/query-client'
-import { resolveSkinCurrentNode } from '@/skins/shared/current-node'
+import { resolveSkinEntryNode } from '@/skins/shared/current-node'
 import {
   formatBytes,
   formatLatency,
   formatSpeed,
   getLatencyTone,
 } from '@/skins/shared/format'
-import { useSkinProxies } from '@/skins/shared/use-skin-proxies'
 import type { SkinTrafficRange } from '@/skins/shared/use-skin-telemetry'
 import { useSkinTelemetry } from '@/skins/shared/use-skin-telemetry'
 
@@ -420,7 +424,7 @@ export const Home = () => {
   })
 
   const { proxyView } = useProxiesData()
-  const { groups, delaysByGroup } = useSkinProxies()
+  const { rules } = useRulesData()
   const [restartOpen, setRestartOpen] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [updating, setUpdating] = useState(false)
@@ -433,15 +437,17 @@ export const Home = () => {
         ? text.modeDirect
         : text.modeRule
 
-  const primaryGroup = groups[0]
   const currentNode = useMemo(
-    () => resolveSkinCurrentNode(proxyView, primaryGroup?.group),
-    [primaryGroup, proxyView],
+    () => resolveSkinEntryNode(proxyView, currentMode, rules),
+    [proxyView, currentMode, rules],
   )
   const currentNodeName = currentNode?.name ?? ''
-  const nodeDelay = currentNode
-    ? (delaysByGroup.get(currentNode.groupName)?.of(currentNode.member) ?? -1)
-    : -1
+  const delay = useGroupDelays(
+    currentNode?.groupName ?? '',
+    currentNode?.member,
+    false,
+  )
+  const nodeDelay = typeof delay === 'number' ? delay : -1
   const nodeTone = getLatencyTone(nodeDelay)
   const nodeLatencyClass =
     nodeTone === 'good'

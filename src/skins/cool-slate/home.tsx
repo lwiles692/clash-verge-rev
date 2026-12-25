@@ -6,7 +6,11 @@ import { useConnectionData } from '@/hooks/use-connection-data'
 import { useGroupDelays } from '@/hooks/use-group-delays'
 import { useVisibility } from '@/hooks/use-visibility'
 import { navigationItems } from '@/pages/_navigation-meta'
-import { useRulesData, useSystemData } from '@/providers/app-data-context'
+import {
+  useRulesData,
+  useProxiesData,
+  useSystemData,
+} from '@/providers/app-data-context'
 import { updateProfile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
@@ -14,6 +18,7 @@ import {
   classifyConnectionOutbound,
   connectionHost,
 } from '@/skins/shared/connection-summary'
+import { resolveSkinCurrentNode } from '@/skins/shared/current-node'
 import {
   extractRegionCode,
   formatBytes,
@@ -91,16 +96,15 @@ const PolicyRow = ({
 }) => {
   const text = useSurgeText()
   const { group, members } = entry
-  const current = useMemo(
-    () =>
-      group.now
-        ? members.find(({ member }) => member.ref.name === group.now)?.member
-        : undefined,
-    [group.now, members],
+  const { proxyView } = useProxiesData(false)
+  const currentNode = resolveSkinCurrentNode(proxyView, group)
+  const delayValue = useGroupDelays(
+    currentNode?.groupName ?? '',
+    currentNode?.member,
+    false,
   )
-  const delayValue = useGroupDelays(group.name, current, false)
   const delay = typeof delayValue === 'number' ? delayValue : -1
-  const region = extractRegionCode(group.now ?? '')
+  const region = extractRegionCode(currentNode?.name ?? '')
 
   return (
     <button type="button" className="cs-list-row cs-clickable" onClick={onOpen}>
@@ -120,7 +124,7 @@ const PolicyRow = ({
         <span className="cs-node-inline">
           {region ? <span className="cs-region-code">{region}</span> : null}
           <span className="cs-node-name">
-            {group.now ?? text('未选择', 'Unselected')}
+            {currentNode?.name ?? text('未选择', 'Unselected')}
           </span>
         </span>
         <LatencyPill delayMs={delay} />

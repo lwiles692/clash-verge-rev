@@ -3,31 +3,18 @@ import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { BaseDialog, type DialogRef } from '@/components/base'
-import { EditorViewer } from '@/components/profile/editor-viewer'
-import {
-  ProfileViewer,
-  type ProfileViewerRef,
-} from '@/components/profile/profile-viewer'
-import { ConfigViewer } from '@/components/setting/mods/config-viewer'
-import { useEditorDocument } from '@/hooks/use-editor-document'
 import { useProfiles } from '@/hooks/use-profiles'
-import {
-  createProfile,
-  deleteProfile,
-  enhanceProfiles,
-  getRuntimeLogs,
-  readProfileFile,
-  saveProfileFile,
-  updateProfile,
-} from '@/services/cmds'
+import { createProfile, deleteProfile, getRuntimeLogs } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { selectProfile } from '@/services/profiles'
-import { revalidateQuery, useQuery } from '@/services/query-client'
+import { getProfileSwitch, selectProfile } from '@/services/profiles'
+import { useQuery } from '@/services/query-client'
 import { formatBytes } from '@/skins/shared/format'
-import { importProfileWithRetry } from '@/skins/shared/import-profile'
 import { SkinProfileActions } from '@/skins/shared/skin-profile-actions'
+import {
+  importSkinProfile,
+  useProfileOperations,
+} from '@/skins/shared/use-profile-operations'
 import { isValidUrl } from '@/utils/network'
 
 import { CsIcon } from './icons'
@@ -38,96 +25,7 @@ import {
   useSurgeChinese,
   useSurgeText,
 } from './text'
-import { SurgeTopbar } from './ui'
-
-const ExtensionEditor = ({
-  id,
-  open,
-  onClose,
-  onSaved,
-}: {
-  id: 'Merge' | 'Script'
-  open: boolean
-  onClose: () => void
-  onSaved: () => void
-}) => {
-  const text = useSurgeText()
-  const load = useCallback(() => readProfileFile(id), [id])
-  const document = useEditorDocument({ open, setOpen: onClose, load })
-
-  const handleSave = async () => {
-    const currentValue = document.value
-    const result = await mutate(() => saveProfileFile(id, currentValue), {
-      id: `save-profile-file:${id}`,
-      errorNotice: false,
-    })
-    if (!result.ok || !result.value) return false
-    document.markSaved(currentValue)
-    onSaved()
-    return true
-  }
-
-  return (
-    <EditorViewer
-      open={open}
-      title={
-        id === 'Merge'
-          ? text('全局扩展配置（Merge）', 'Global merge')
-          : text('全局扩展脚本（Script）', 'Global script')
-      }
-      value={document.value}
-      language={id === 'Merge' ? 'yaml' : 'javascript'}
-      path={id}
-      loading={document.loading}
-      dirty={document.dirty}
-      onChange={document.setValue}
-      onSave={handleSave}
-      onClose={onClose}
-    />
-  )
-}
-
-const ProfileFileEditor = ({
-  item,
-  onClose,
-  onSaved,
-}: {
-  item: IProfileItem
-  onClose: () => void
-  onSaved: () => void
-}) => {
-  const text = useSurgeText()
-  const uid = item.uid ?? ''
-  const load = useCallback(() => readProfileFile(uid), [uid])
-  const document = useEditorDocument({ open: true, setOpen: onClose, load })
-
-  const handleSave = async () => {
-    const currentValue = document.value
-    const result = await mutate(() => saveProfileFile(uid, currentValue), {
-      id: `save-profile-file:${uid}`,
-      errorNotice: false,
-    })
-    if (!result.ok || !result.value) return false
-    document.markSaved(currentValue)
-    onSaved()
-    return true
-  }
-
-  return (
-    <EditorViewer
-      open
-      title={`${item.name || text('配置文件', 'Profile')} · YAML`}
-      value={document.value}
-      language="yaml"
-      path={uid}
-      loading={document.loading}
-      dirty={document.dirty}
-      onChange={document.setValue}
-      onSave={handleSave}
-      onClose={onClose}
-    />
-  )
-}
+import { CsModal, SurgeTopbar } from './ui'
 
 const ProfileCard = ({
   item,
@@ -138,7 +36,8 @@ const ProfileCard = ({
   onEditFile,
   onUpdate,
   onDelete,
-  onSaved,
+  onMenu,
+  protectedItem,
 }: {
   item: IProfileItem
   active: boolean
@@ -148,7 +47,8 @@ const ProfileCard = ({
   onEditFile: () => void
   onUpdate: () => void
   onDelete: () => void
-  onSaved: (prev?: string, curr?: string) => void
+  onMenu: React.MouseEventHandler<HTMLElement>
+  protectedItem: boolean
 }) => {
   const text = useSurgeText()
   const zh = useSurgeChinese()
@@ -158,7 +58,10 @@ const ProfileCard = ({
   const updated = formatRelativeSeconds(item.updated, zh)
 
   return (
-    <div className={`cs-profile-card${active ? ' cs-active' : ''}`}>
+    <div
+      onContextMenu={onMenu}
+      className={`cs-profile-card${active ? ' cs-active' : ''}`}
+    >
       <div className="cs-pc-head">
         <div>
           <div className="cs-pc-title">
@@ -246,16 +149,18 @@ const ProfileCard = ({
           <button type="button" className="cs-tiny-btn" onClick={onEditInfo}>
             {text('信息', 'Info')}
           </button>
-          <SkinProfileActions
-            item={item}
+          <button
+            type="button"
             className="cs-tiny-btn"
-            label={text('更多', 'More')}
-            onEditInfo={onEditInfo}
-            onSaved={onSaved}
-          />
+            aria-haspopup="menu"
+            onClick={onMenu}
+          >
+            {text('更多', 'More')}
+          </button>
           <button
             type="button"
             className="cs-tiny-btn cs-danger"
+            disabled={protectedItem}
             onClick={onDelete}
           >
             {text('删除', 'Delete')}
@@ -275,22 +180,24 @@ export const Profiles = () => {
   const text = useSurgeText()
   const [url, setUrl] = useState('')
   const [importing, setImporting] = useState(false)
-  const [editorTarget, setEditorTarget] = useState<'Merge' | 'Script' | null>(
-    null,
-  )
-  const [fileItem, setFileItem] = useState<IProfileItem | null>(null)
+  const operations = useProfileOperations()
+  const {
+    open,
+    menu,
+    profileSwitch,
+    enhance: onEnhance,
+    reactivate,
+    reactivating,
+    updatingIds,
+    updateOne,
+  } = operations
   const [pendingDelete, setPendingDelete] = useState<IProfileItem | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [updatingIds, setUpdatingIds] = useState<string[]>([])
   const [updatingAll, setUpdatingAll] = useState(false)
 
-  const updateInFlightRef = useRef(new Set<string>())
-  const updatePromisesRef = useRef(new Map<string, Promise<boolean>>())
   const batchInFlightRef = useRef(false)
   const deleteInFlightRef = useRef(false)
 
-  const viewerRef = useRef<ProfileViewerRef>(null)
-  const configRef = useRef<DialogRef>(null)
   const { profiles, current, mutateProfiles } = useProfiles()
   const { data: runtimeLogs = {} } = useQuery({
     queryKey: ['getRuntimeLogs'],
@@ -304,35 +211,6 @@ export const Profiles = () => {
   const scriptFailed = (profileLogs.Script ?? []).some(
     ([level]) => level === 'exception',
   )
-
-  const closeEditor = useCallback(() => setEditorTarget(null), [])
-  const closeFileEditor = useCallback(() => setFileItem(null), [])
-  const onEnhance = useCallback(async (): Promise<boolean> => {
-    try {
-      const result = await mutate(() => enhanceProfiles(), {
-        id: 'enhance-profiles',
-        errorNotice: false,
-      })
-      void revalidateQuery(['getRuntimeLogs'])
-      return result.ok && result.value === true
-    } catch (error) {
-      showNotice.error(error)
-      void revalidateQuery(['getRuntimeLogs'])
-      return false
-    }
-  }, [])
-  const onSavedExtension = useCallback(() => {
-    void onEnhance().then((activated) => {
-      if (!activated) {
-        showNotice.warning(
-          text(
-            '文件已保存，但配置验证/生效失败',
-            'File saved, but profile validation/activation failed',
-          ),
-        )
-      }
-    })
-  }, [onEnhance, text])
 
   useEffect(() => {
     const importFiles = async (paths: string[]) => {
@@ -383,15 +261,12 @@ export const Profiles = () => {
         )
       }
       if (succeeded > 0) {
-        const activated = await onEnhance()
-        if (!activated) {
-          showNotice.warning(
-            text(
-              '文件已导入，但配置校验/激活失败，请检查 YAML 内容',
-              'Files imported, but validation/activation failed — check the YAML',
-            ),
-          )
-        }
+        await onEnhance(
+          text(
+            '文件已导入，但配置校验/激活失败，请检查 YAML 内容',
+            'Files imported, but validation/activation failed — check the YAML',
+          ),
+        )
       }
     }
 
@@ -421,27 +296,16 @@ export const Profiles = () => {
     }
     setImporting(true)
     try {
-      await mutate(() => importProfileWithRetry(submittedUrl), {
-        id: 'import-profile',
-        errorNotice: false,
-        revalidate: [['getProfiles']],
-      })
+      if (!(await importSkinProfile(submittedUrl))) return
       setUrl((currentValue) =>
         currentValue.trim() === submittedUrl ? '' : currentValue,
       )
-      const activated = await onEnhance()
-      if (activated) {
-        showNotice.success(
-          text('订阅导入成功并已激活', 'Profile imported and activated'),
-        )
-      } else {
-        showNotice.warning(
-          text(
-            '订阅已导入，但配置校验/激活失败，请检查配置内容',
-            'Profile imported, but validation/activation failed — check the profile',
-          ),
-        )
-      }
+      await onEnhance(
+        text(
+          '订阅已导入，但配置校验/激活失败，请检查配置内容',
+          'Profile imported, but validation/activation failed — check the profile',
+        ),
+      )
     } catch (error) {
       showNotice.error(error)
     } finally {
@@ -457,37 +321,6 @@ export const Profiles = () => {
       showNotice.error(error)
     }
   }, [])
-
-  const updateOne = useCallback(
-    async (uid: string, notify: boolean): Promise<boolean> => {
-      const existing = updatePromisesRef.current.get(uid)
-      if (existing) return existing
-      updateInFlightRef.current.add(uid)
-      setUpdatingIds(Array.from(updateInFlightRef.current))
-      const work = (async () => {
-        try {
-          const result = await mutate(() => updateProfile(uid), {
-            id: `update-profile:${uid}`,
-            errorNotice: false,
-            revalidate: [['getProfiles']],
-          })
-          return result.ok
-        } catch (error) {
-          if (notify) showNotice.error(error)
-          return false
-        }
-      })()
-      updatePromisesRef.current.set(uid, work)
-      try {
-        return await work
-      } finally {
-        updatePromisesRef.current.delete(uid)
-        updateInFlightRef.current.delete(uid)
-        setUpdatingIds(Array.from(updateInFlightRef.current))
-      }
-    },
-    [],
-  )
 
   const onUpdateAll = useCallback(async () => {
     if (batchInFlightRef.current) return
@@ -541,6 +374,13 @@ export const Profiles = () => {
   const confirmDelete = useCallback(async () => {
     const uid = pendingDelete?.uid
     if (!uid || deleteInFlightRef.current) return
+    if (uid === profiles?.current || uid === getProfileSwitch()?.profile) {
+      showNotice.warning(
+        text('无法删除当前配置', 'Cannot delete the active profile'),
+      )
+      setPendingDelete(null)
+      return
+    }
     deleteInFlightRef.current = true
     setDeleting(true)
     try {
@@ -556,7 +396,7 @@ export const Profiles = () => {
       deleteInFlightRef.current = false
       setDeleting(false)
     }
-  }, [mutateProfiles, pendingDelete?.uid])
+  }, [mutateProfiles, pendingDelete?.uid, profiles, text])
 
   return (
     <>
@@ -574,16 +414,15 @@ export const Profiles = () => {
             '打开新建配置对话框（支持选择本地类型）',
             'Open the create dialog (local type supported)',
           )}
-          onClick={() => viewerRef.current?.create()}
+          onClick={() => open({ kind: 'info' })}
         >
           {text('新建本地配置', 'New local profile')}
         </button>
         <button
           type="button"
           className="cs-ghost-btn"
-          onClick={() => {
-            void onEnhance()
-          }}
+          disabled={reactivating || !!profileSwitch}
+          onClick={reactivate}
         >
           {text('重新激活', 'Reactivate')}
         </button>
@@ -656,24 +495,24 @@ export const Profiles = () => {
                 onSelect={() => {
                   if (item.uid) selectProfile(item.uid, false, current?.uid)
                 }}
-                onEditInfo={() => viewerRef.current?.edit(item)}
-                onEditFile={() => setFileItem(item)}
+                onEditInfo={() => open({ kind: 'info', item })}
+                onEditFile={() => open({ kind: 'profile', item })}
                 onUpdate={() => {
                   if (item.uid) void updateOne(item.uid, true)
                 }}
                 onDelete={() => setPendingDelete(item)}
-                onSaved={(prev, curr) => {
-                  if (prev !== curr && current?.uid === item.uid) {
-                    void onEnhance()
-                  }
-                }}
+                onMenu={(e) => menu(item, e)}
+                protectedItem={
+                  item.uid === profiles?.current ||
+                  item.uid === profileSwitch?.profile
+                }
               />
             )
           })}
           <button
             type="button"
             className="cs-drop-card"
-            onClick={() => viewerRef.current?.create()}
+            onClick={() => open({ kind: 'info' })}
           >
             <CsIcon name="cloudUp" size={22} strokeWidth={1.6} />
             <span className="cs-drop-title">
@@ -728,7 +567,7 @@ export const Profiles = () => {
                 <button
                   type="button"
                   className="cs-ghost-btn"
-                  onClick={() => setEditorTarget('Merge')}
+                  onClick={() => open({ kind: 'global-merge' })}
                 >
                   {text('编辑', 'Edit')}
                 </button>
@@ -763,7 +602,7 @@ export const Profiles = () => {
                 <button
                   type="button"
                   className="cs-ghost-btn"
-                  onClick={() => setEditorTarget('Script')}
+                  onClick={() => open({ kind: 'global-script' })}
                 >
                   {text('编辑脚本', 'Edit script')}
                 </button>
@@ -790,7 +629,7 @@ export const Profiles = () => {
               <button
                 type="button"
                 className="cs-ghost-btn"
-                onClick={() => configRef.current?.open()}
+                onClick={() => open({ kind: 'runtime' })}
               >
                 {text('预览配置', 'Preview')}
               </button>
@@ -799,58 +638,45 @@ export const Profiles = () => {
         </div>
       </div>
 
-      <ProfileViewer
-        ref={viewerRef}
-        onChange={(isActivating) => {
-          void mutateProfiles().catch(console.error)
-          if (!isActivating) return
-          void onEnhance().then((activated) => {
-            if (!activated) {
-              showNotice.warning(
-                text(
-                  '配置校验/激活失败，请检查配置内容',
-                  'Validation/activation failed — check the profile',
-                ),
-              )
-            }
-          })
-        }}
+      <SkinProfileActions
+        Modal={CsModal}
+        operations={operations}
+        current={profiles?.current}
+        onDelete={setPendingDelete}
+        onChange={() => void mutateProfiles().catch(showNotice.error)}
+        onEnhance={() =>
+          void onEnhance(
+            text(
+              '文件已保存，但配置验证/生效失败',
+              'File saved, but profile validation/activation failed',
+            ),
+          )
+        }
       />
-      <ConfigViewer ref={configRef} />
-      {editorTarget ? (
-        <ExtensionEditor
-          key={editorTarget}
-          id={editorTarget}
-          open
-          onClose={closeEditor}
-          onSaved={onSavedExtension}
-        />
-      ) : null}
-      {fileItem?.uid ? (
-        <ProfileFileEditor
-          key={fileItem.uid}
-          item={fileItem}
-          onClose={closeFileEditor}
-          onSaved={onSavedExtension}
-        />
-      ) : null}
-      <BaseDialog
-        open={Boolean(pendingDelete)}
+      <CsModal
+        open={!!pendingDelete}
         title={text('删除配置', 'Delete profile')}
-        okBtn={text('删除', 'Delete')}
-        cancelBtn={text('取消', 'Cancel')}
-        loading={deleting}
-        disableOk={deleting}
-        disableCancel={deleting}
-        onOk={() => {
-          void confirmDelete()
-        }}
-        onCancel={() => {
-          if (!deleting) setPendingDelete(null)
-        }}
         onClose={() => {
           if (!deleting) setPendingDelete(null)
         }}
+        footer={
+          <>
+            <button
+              className="cs-ghost-btn"
+              disabled={deleting}
+              onClick={() => setPendingDelete(null)}
+            >
+              {text('取消', 'Cancel')}
+            </button>
+            <button
+              className="cs-tiny-btn cs-danger"
+              disabled={deleting}
+              onClick={confirmDelete}
+            >
+              {text('删除', 'Delete')}
+            </button>
+          </>
+        }
       >
         <p>
           {text(
@@ -858,7 +684,7 @@ export const Profiles = () => {
             `Delete "${pendingDelete?.name ?? ''}"? Its local file and related settings will be removed permanently.`,
           )}
         </p>
-      </BaseDialog>
+      </CsModal>
     </>
   )
 }

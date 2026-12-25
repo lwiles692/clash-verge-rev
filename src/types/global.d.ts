@@ -212,7 +212,7 @@ interface IProxyGroupConfig {
   timeout?: number
   'max-failed-times'?: number
   'disable-udp'?: boolean
-  'interface-name': string
+  'interface-name'?: string
   'routing-mark'?: number
   'include-all'?: boolean
   'include-all-proxies'?: boolean

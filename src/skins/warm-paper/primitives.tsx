@@ -1,4 +1,6 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
+
+import { NativeModal, type ModalProps } from '@/skins/shared/native-modal'
 
 const ICONS = {
   grid: (
@@ -215,71 +217,9 @@ export const Segmented = <T extends string>({
   </fieldset>
 )
 
-interface ModalProps {
-  open: boolean
-  title: string
-  description?: ReactNode
-  onClose: () => void
-  size?: number
-  children?: ReactNode
-  footer?: ReactNode
-}
-
-export const Modal = ({
-  open,
-  title,
-  description,
-  onClose,
-  size,
-  children,
-  footer,
-}: ModalProps) => {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (open) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') dialog.showModal()
-        else dialog.setAttribute('open', '')
-      }
-    } else if (dialog.open) {
-      if (typeof dialog.close === 'function') dialog.close()
-      else dialog.removeAttribute('open')
-    }
-  }, [open])
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className="modal-card"
-      aria-label={title}
-      style={size ? { inlineSize: size } : undefined}
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose()
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      {open ? (
-        <>
-          <div className="modal-body">
-            <h2 className="modal-title">{title}</h2>
-            {description ? <p className="modal-desc">{description}</p> : null}
-            {children}
-          </div>
-          {footer ? <div className="modal-footer">{footer}</div> : null}
-        </>
-      ) : null}
-    </dialog>
-  )
-}
+export const Modal = (props: ModalProps) => (
+  <NativeModal {...props} className="modal-card" />
+)
 
 interface EmptyStateProps {
   icon: WpIconName

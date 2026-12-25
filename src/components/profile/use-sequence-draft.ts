@@ -1,5 +1,11 @@
 import * as yaml from 'js-yaml'
-import { type SetStateAction, useCallback, useEffect, useState } from 'react'
+import {
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from 'react'
 
 import { readProfileFile } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
@@ -14,6 +20,7 @@ interface Sequences<T> {
 export function useSequenceDraft<T>(
   property: string,
   normalize: (config: ISeqProfileConfig | null) => Sequences<T>,
+  onLoadFailure?: () => void,
 ) {
   const [prevData, setPrevData] = useState<string>()
   const [draft, setDraft] = useState(() => ({
@@ -27,9 +34,10 @@ export function useSequenceDraft<T>(
     (text: string) => {
       const config = parseYamlSafe(text) as ISeqProfileConfig | null | undefined
       const visualization =
-        config !== undefined &&
+        typeof config === 'object' &&
+        !Array.isArray(config) &&
         [config?.prepend, config?.append, config?.delete].every(
-          (list) => !list || Array.isArray(list),
+          (list) => list == null || Array.isArray(list),
         )
       setDraft({
         sequences: normalize(visualization ? config : null),
@@ -41,6 +49,7 @@ export function useSequenceDraft<T>(
     [normalize],
   )
 
+  const handleLoadFailure = useEffectEvent(() => onLoadFailure?.())
   useEffect(() => {
     let cancelled = false
     readProfileFile(property)
@@ -50,7 +59,9 @@ export function useSequenceDraft<T>(
         setPrevData(text)
       })
       .catch((error) => {
-        if (!cancelled) showNotice.error(error)
+        if (cancelled) return
+        handleLoadFailure()
+        showNotice.error(error)
       })
     return () => {
       cancelled = true

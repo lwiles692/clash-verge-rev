@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { closeAllConnections, closeConnection } from 'tauri-plugin-mihomo-api'
 
 import { VirtualList } from '@/components/base'
+import type { ConnectionRuleTarget } from '@/components/connection/use-connection-rule'
 import { useConnectionData } from '@/hooks/use-connection-data'
 import { useVisibility } from '@/hooks/use-visibility'
 import { mutate } from '@/services/mutate'
@@ -15,7 +16,10 @@ import {
   formatBytes,
   formatSpeed,
 } from '@/skins/shared/format'
-import { SkinConnectionRuleButton } from '@/skins/shared/skin-connection-rule'
+import {
+  SkinConnectionRuleButton,
+  SkinConnectionRule,
+} from '@/skins/shared/skin-connection-rule'
 import { useSkinTelemetry } from '@/skins/shared/use-skin-telemetry'
 
 import { CsIcon } from './icons'
@@ -27,6 +31,7 @@ import {
   routeChainLabel,
   useSurgeText,
 } from './text'
+import { CsModal } from './ui'
 import { ModeSegmented, SearchInput, SurgeTopbar, TopbarToggles } from './ui'
 
 type ConnectionTab = 'active' | 'closed'
@@ -170,6 +175,9 @@ const ConnectionRow = ({
 }
 
 export const Connections = () => {
+  const [ruleTarget, setRuleTarget] = useState<ConnectionRuleTarget | null>(
+    null,
+  )
   const text = useSurgeText()
   const pageVisible = useVisibility()
   const [tab, setTab] = useState<ConnectionTab>('active')
@@ -445,6 +453,7 @@ export const Connections = () => {
               </div>
               <div className="cs-panel-header" style={{ paddingTop: 0 }}>
                 <SkinConnectionRuleButton
+                  onOpen={setRuleTarget}
                   connection={selected}
                   className="cs-ghost-btn"
                 />
@@ -492,6 +501,13 @@ export const Connections = () => {
           )}
         </div>
       </div>
+      {ruleTarget && (
+        <SkinConnectionRule
+          Modal={CsModal}
+          target={ruleTarget}
+          onClose={() => setRuleTarget(null)}
+        />
+      )}
     </>
   )
 }

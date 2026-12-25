@@ -9,6 +9,7 @@ import {
   getConnectionRule,
   getConnectionStartTime,
 } from '@/components/connection/connection-row-view'
+import type { ConnectionRuleTarget } from '@/components/connection/use-connection-rule'
 import { useConnectionData } from '@/hooks/use-connection-data'
 import { useVisibility } from '@/hooks/use-visibility'
 import { mutate } from '@/services/mutate'
@@ -18,7 +19,10 @@ import {
   connectionHost,
 } from '@/skins/shared/connection-summary'
 import { formatBytes, formatSpeed } from '@/skins/shared/format'
-import { SkinConnectionRuleButton } from '@/skins/shared/skin-connection-rule'
+import {
+  SkinConnectionRuleButton,
+  SkinConnectionRule,
+} from '@/skins/shared/skin-connection-rule'
 
 import { useWpText } from './i18n'
 import { EmptyState, Icon, Modal, PageHeader, Segmented } from './primitives'
@@ -50,6 +54,9 @@ const compareText = (left: string, right: string) =>
   left.localeCompare(right, undefined, { numeric: true })
 
 export const Connections = () => {
+  const [ruleTarget, setRuleTarget] = useState<ConnectionRuleTarget | null>(
+    null,
+  )
   const text = useWpText()
   const pageVisible = useVisibility()
   const [paused, setPaused] = useState(false)
@@ -620,6 +627,7 @@ export const Connections = () => {
               </dl>
               <div className="insp-actions">
                 <SkinConnectionRuleButton
+                  onOpen={setRuleTarget}
                   connection={selected}
                   className="btn btn-secondary btn-sm"
                 />
@@ -681,6 +689,13 @@ export const Connections = () => {
           </>
         }
       />
+      {ruleTarget && (
+        <SkinConnectionRule
+          Modal={Modal}
+          target={ruleTarget}
+          onClose={() => setRuleTarget(null)}
+        />
+      )}
     </div>
   )
 }

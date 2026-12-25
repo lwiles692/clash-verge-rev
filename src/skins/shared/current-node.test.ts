@@ -7,7 +7,7 @@ import type {
   ProxyViewV1_Serialize,
 } from '@/services/bindings'
 
-import { resolveSkinCurrentNode } from './current-node'
+import { resolveSkinCurrentNode, resolveSkinEntryNode } from './current-node'
 
 const capabilities = {
   udp: false,
@@ -89,5 +89,68 @@ describe('resolveSkinCurrentNode', () => {
 
     expect(resolveSkinCurrentNode(view, proxy)).toBeNull()
     expect(resolveSkinCurrentNode(undefined, proxy)).toBeNull()
+  })
+})
+
+describe('resolveSkinEntryNode', () => {
+  const child = (name: string, now: string) =>
+    group(name, [{ kind: 'group', name: now }], { now })
+  const leaf = (name: string) =>
+    group(name, [{ kind: 'node', name: 'A', recordId: 'a' }], { now: 'A' })
+  const view: ProxyViewV1_Serialize = {
+    schemaVersion: 1,
+    orderSource: 'runtime',
+    providerState: 'ready',
+    global: child('GLOBAL', 'Outer'),
+    direct: 'd',
+    groups: [
+      leaf('First'),
+      child('Outer', 'Inner'),
+      { ...leaf('Inner'), hidden: true },
+      { ...leaf('Hidden'), hidden: true },
+    ],
+    records: { a: node('a', 'A'), d: node('d', 'DIRECT') },
+    standalone: [],
+    providers: [],
+  }
+  it('follows GLOBAL through hidden subgroups', () => {
+    expect(resolveSkinEntryNode(view, 'global', [])).toMatchObject({
+      name: 'A',
+      groupName: 'Inner',
+    })
+  })
+  it('stops on cyclic groups', () => {
+    expect(
+      resolveSkinEntryNode(
+        { ...view, groups: [child('Outer', 'GLOBAL')] },
+        'global',
+        [],
+      ),
+    ).toBeNull()
+  })
+  it('resolves the direct record', () => {
+    expect(resolveSkinEntryNode(view, 'direct', [])).toMatchObject({
+      name: 'DIRECT',
+      member: { node: view.records.d },
+    })
+  })
+  it('prefers Match over rule counts and ignores hidden entries', () => {
+    const rules = [
+      { type: 'Domain' as const, proxy: 'Outer' },
+      { type: 'IPCIDR' as const, proxy: 'Outer' },
+    ]
+    expect(
+      resolveSkinEntryNode(view, 'rule', [
+        ...rules,
+        { type: 'Match', proxy: 'First' },
+      ])?.groupName,
+    ).toBe('First')
+    expect(
+      resolveSkinEntryNode(view, 'rule', [
+        ...rules,
+        { type: 'Match', proxy: 'Hidden' },
+      ])?.groupName,
+    ).toBe('Inner')
+    expect(resolveSkinEntryNode(view, 'rule', [])?.groupName).toBe('First')
   })
 })
