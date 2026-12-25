@@ -1,3 +1,5 @@
+import i18n from 'i18next'
+
 import { builtinProxyPolicies } from '@/components/profile/rule-types'
 import { getNetworkInterfaces, readProfileFile } from '@/services/cmds'
 import parseUri from '@/utils/uri-parser'
@@ -29,7 +31,11 @@ async function readMapping(
   const value = parseYamlSafe(await readProfileFile(uid))
   if (value === null) return {}
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('Invalid YAML mapping: ' + uid)
+    throw new Error(
+      (i18n.language?.startsWith('zh')
+        ? 'YAML 映射无效：'
+        : 'Invalid YAML mapping: ') + uid,
+    )
   return value as Record<string, unknown>
 }
 

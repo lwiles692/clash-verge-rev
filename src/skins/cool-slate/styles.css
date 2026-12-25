@@ -1,3 +1,5 @@
+@import "../shared/embedded-settings.css";
+
 :where(.cs-root, .cs-root *),
 :where(.cs-root, .cs-root *)::before,
 :where(.cs-root, .cs-root *)::after {
@@ -10,7 +12,6 @@
   --sidebar-width: var(--cv-sidebar-width, 228px);
   --row-py: 8px;
   --font-size-base: 13px;
-  --node-grid-cols: repeat(3, minmax(0, 1fr));
 
   --r-panel: calc(var(--radius-card) + 2px);
   --r-control: calc(var(--radius-card) - 2px);
@@ -219,6 +220,33 @@
   border-color: var(--border-hairline);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
+.cs-root .cs-sidebar .skin-menu {
+  width: max(248px, calc(var(--sidebar-width) - 25px));
+  grid-template-columns: minmax(0, 1fr);
+}
+.cs-root .cs-sidebar .skin-menu button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-primary);
+}
+.cs-root
+  .cs-sidebar
+  .skin-menu
+  button:is([aria-checked="true"], [aria-busy="true"]) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.cs-root .cs-sidebar .skin-menu button > span:last-child:not(.cs-profile-meta) {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+.cs-root .cs-sidebar .skin-menu hr {
+  margin: 4px;
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+}
 .cs-root .cs-profile-meta {
   display: block;
   min-width: 0;
@@ -286,10 +314,6 @@
 .cs-root .cs-nav-item:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
-}
-.cs-root .cs-nav-item:focus-visible {
-  outline: 2px solid var(--accent-ring);
-  outline-offset: -1px;
 }
 .cs-root .cs-nav-item.cs-active {
   background: var(--pill-bg);
@@ -458,13 +482,6 @@
   flex: 0 1 auto;
   min-width: 0;
 }
-.cs-root .cs-topbar-controls .MuiTextField-root {
-  width: 196px;
-}
-.cs-root .cs-topbar-controls .MuiOutlinedInput-root {
-  border-radius: var(--r-control);
-  background: var(--bg-surface);
-}
 .cs-root .cs-topbar-divider {
   width: 1px;
   height: 18px;
@@ -594,21 +611,6 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 240px;
-}
-.cs-root .cs-pill-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  max-width: 100%;
-  min-width: 0;
-  flex: 1 1 140px;
-  padding-bottom: 2px;
-  scrollbar-width: thin;
-}
-.cs-root .cs-pill-strip > * {
-  flex-shrink: 0;
 }
 .cs-root .cs-panel-header {
   display: flex;
@@ -772,7 +774,6 @@
 }
 .cs-root .cs-search-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .cs-root .cs-mono {
@@ -1419,19 +1420,69 @@
   font-weight: 550;
   flex-wrap: wrap;
 }
+.cs-root .cs-proxies-page .cs-topbar {
+  height: auto;
+  min-height: 56px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+  gap: 10px;
+}
+.cs-root .cs-proxies-page .cs-topbar-controls {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cs-root .cs-proxies-page .cs-topbar-controls > .MuiButton-root {
+  margin: 0;
+  height: 30px;
+  padding-inline: 10px;
+  font: inherit;
+  font-size: 12px;
+  text-transform: none;
+  border-color: var(--border-hairline);
+  color: var(--text-secondary);
+  border-radius: var(--r-control);
+  background: var(--bg-surface);
+}
+.cs-root .cs-proxies-page .cs-topbar .cs-status-pill {
+  display: inline-flex;
+}
+.cs-root .cs-proxy-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cs-root .cs-proxy-section h2 {
+  margin: 0;
+  font-size: 14px;
+}
 .cs-root .cs-node-grid {
   display: grid;
-  grid-template-columns: var(--node-grid-cols);
-  gap: 12px;
-  padding: 16px 20px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 10px;
 }
-.cs-root .cs-collapse-header {
-  width: 100%;
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-  color: inherit;
-  text-align: left;
+.cs-root .cs-node-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cs-root .cs-node-toolbar h2 {
+  margin-right: auto;
+}
+.cs-root .cs-node-toolbar .cs-search-wrap {
+  min-width: 0;
+  flex: 0 1 230px;
+}
+.cs-root .cs-node-toolbar .cs-search-input {
+  max-width: 100%;
+}
+.cs-root
+  .cs-node-toolbar
+  :is(.cs-segmented, .cs-primary-btn, .cs-search-input) {
+  height: 30px;
+}
+.cs-root .cs-node-toolbar .cs-seg-btn {
+  padding: 0 9px;
 }
 .cs-root .cs-page-fill {
   display: flex;
@@ -1440,127 +1491,134 @@
   min-height: 0;
   height: 100%;
 }
+
 .cs-root .cs-node-card-wrap {
   position: relative;
   display: flex;
   min-width: 0;
 }
-.cs-root .cs-node-card-wrap :where(.cs-node-card) {
-  flex: 1;
-  width: 100%;
-}
-.cs-root .cs-node-card-wrap :where(.cs-node-card-top) {
-  padding-right: 66px;
-}
-.cs-root .cs-node-card-wrap > .cs-latency {
-  position: absolute;
-  top: 15px;
-  right: 15px;
-}
 .cs-root .cs-node-card {
-  padding: 13px 15px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-surface);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  padding: 11px 13px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
+  font: inherit;
   text-align: left;
-  color: inherit;
-  font-family: inherit;
   transition:
-    border-color 0.14s ease,
-    background 0.14s ease,
-    box-shadow 0.14s ease;
+    background 0.14s,
+    border-color 0.14s;
 }
 .cs-root .cs-node-card:disabled {
   cursor: default;
 }
-.cs-root .cs-node-card:hover:not(:disabled) {
-  border-color: var(--border-strong);
+.cs-root .cs-node-card:hover {
   background: var(--node-hover-bg);
-  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.06);
+  border-color: var(--border-strong);
 }
 .cs-root .cs-node-card.cs-selected {
-  border-color: var(--accent);
   background: var(--card-tint);
-  box-shadow:
-    0 0 0 1px var(--accent),
-    0 4px 12px -4px color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
 }
-.cs-root .cs-node-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.cs-root .cs-node-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.cs-root .cs-node-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cs-root .cs-node-card-bottom {
+.cs-root .cs-card-kicker {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--text-tertiary);
-  font-family: var(--font-mono);
-  gap: 8px;
+  line-height: 16px;
+  color: var(--text-secondary);
 }
-.cs-root .cs-check-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+.cs-root .cs-card-kicker > span:not(.cs-latency) {
   color: var(--accent);
+}
+.cs-root .cs-node-card strong {
+  font-size: 13px;
   font-weight: 600;
-  font-family: inherit;
+  line-height: 18px;
+  max-width: 100%;
+  overflow: hidden;
 }
-.cs-root .cs-udp-badge {
-  display: inline-flex;
+.cs-root .cs-policy-card strong,
+.cs-root .cs-group-current,
+.cs-root .cs-policy-member span[title] {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.cs-root .cs-node-card.cs-selected .cs-udp-badge {
-  display: none;
+.cs-root .cs-group-current {
+  font-size: 12px;
+  color: var(--text-secondary);
 }
-.cs-root .cs-secondary-group-row {
+.cs-root .cs-proxy-node {
+  padding-bottom: 37px;
+  min-height: 98px;
+}
+.cs-root .cs-proxy-node strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.cs-root .cs-node-card-wrap > .cs-latency {
+  position: absolute;
+  left: 13px;
+  bottom: 10px;
+  justify-content: flex-start;
+  border-radius: 5px;
+}
+.cs-root .cs-node-card-wrap > span.cs-latency {
+  pointer-events: none;
+}
+.cs-root .cs-proxy-section .skin-menu {
+  width: 310px;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(65dvh, 480px);
+}
+.cs-root .cs-proxy-section .skin-menu hr {
+  margin: 4px 6px;
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+}
+.cs-root .cs-proxy-section .skin-menu .cs-policy-test {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: calc(var(--row-py) + 2px) 20px;
-  cursor: pointer;
-  position: relative;
-  transition: background 0.12s ease;
-  border: none;
-  background: transparent;
-  width: 100%;
-  font-family: inherit;
-  color: inherit;
-  text-align: left;
-  gap: 12px;
+  gap: 7px;
+  color: var(--accent);
+  font-weight: 550;
 }
-.cs-root .cs-secondary-group-row + .cs-secondary-group-row::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 20px;
-  right: 20px;
-  height: 1px;
-  background: var(--border-subtle);
+.cs-root .cs-proxy-section .skin-menu .cs-policy-member {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: 6px;
+  color: var(--text-primary);
+  padding: 7px 9px;
 }
-.cs-root .cs-secondary-group-row:hover {
-  background: var(--bg-subtle);
+.cs-root .cs-policy-member[aria-checked="true"] {
+  background: var(--accent-soft);
+  font-weight: 600;
 }
-
+.cs-root .cs-policy-member span:first-child {
+  color: var(--accent);
+}
+.cs-root .cs-proxy-section .cs-latency {
+  min-width: 0;
+  font-size: 11px;
+}
+.cs-root .cs-policy-member .cs-latency {
+  border-radius: 99px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: 3px 7px;
+}
 .cs-root /* ── Profiles ── */
 .cs-import-bar {
   display: flex;
@@ -1587,7 +1645,6 @@
 .cs-root .cs-import-input:focus {
   background: var(--bg-surface);
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .cs-root .cs-import-input::placeholder {
   color: var(--text-tertiary);
@@ -1795,6 +1852,25 @@
   grid-template-columns:
     minmax(0, 2.3fr) minmax(0, 1.1fr) minmax(0, 1.1fr)
     minmax(0, 1.8fr) 92px 100px 74px 34px;
+}
+.cs-root .cs-rule-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  flex: 1 1 500px;
+  max-width: 640px;
+}
+.cs-root .cs-rule-filters .cs-search-input {
+  max-width: 100%;
+}
+.cs-root .cs-rule-filters .cs-set-select {
+  min-width: 0;
+  height: 31px;
+  border-radius: var(--r-control);
+  text-overflow: ellipsis;
+}
+.cs-root.cs-dark .cs-rule-filters select,
+[data-theme-mode="dark"] .cs-root .cs-rule-filters select {
+  color-scheme: dark;
 }
 .cs-root .cs-rule-cols {
   grid-template-columns: 58px 124px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(
@@ -2129,7 +2205,37 @@
   color: var(--text-tertiary);
   margin-top: 1px;
 }
+.cs-root .cs-setting-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: none;
+  max-width: 58%;
+}
+.cs-root .cs-setting-actions > :not(.cs-set-val-btn) {
+  flex: none;
+}
+.cs-root .cs-setting-button {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+}
+.cs-root .cs-settings-page button.cs-status-badge {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.cs-root .cs-settings-page button.cs-status-badge:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.cs-root .cs-set-val-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .cs-root .cs-set-val-btn {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2183,18 +2289,69 @@
   color: var(--text-secondary);
 }
 
+.cs-root .cs-settings-page .cs-topbar-controls {
+  --control-height: 30px;
+  flex-wrap: wrap;
+}
+.cs-root .cs-settings-page .cs-topbar-controls .cs-ghost-btn,
+.cs-root .cs-settings-search .cs-search-input {
+  height: var(--control-height);
+}
+.cs-root .cs-settings-search {
+  width: 196px;
+  min-width: 122px;
+}
+.cs-root .cs-settings-search .cs-search-input {
+  width: 100%;
+  padding-right: 28px;
+}
+.cs-root .cs-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: var(--chip-bg);
+  color: var(--text-secondary);
+  padding: 0;
+  line-height: 18px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.cs-root .cs-search-results {
+  padding: 6px;
+}
+.cs-root .cs-search-result {
+  display: grid;
+  width: 100%;
+  text-align: start;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: none;
+  border-radius: var(--r-control);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.cs-root .cs-search-result:hover {
+  background: var(--bg-hover);
+}
+.cs-root .cs-search-result[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.cs-root [data-search-highlight],
+body:has(.cs-settings-page) [role="dialog"] [data-search-highlight] {
+  background-color: var(--accent-soft, rgba(0, 122, 255, 0.12));
+  border-inline-start: 3px solid var(--accent, var(--primary-main, #007aff));
+}
 .cs-root .cs-embedded-settings {
   padding: 6px 10px 12px;
   border-top: 1px solid var(--border-subtle);
 }
-.cs-root .cs-embedded-settings .MuiBox-root {
-  font-family: inherit;
-}
 
 @media (max-width: 1180px) {
-  .cs-root .cs-node-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .cs-root .cs-unlock-grid,
   .cs-root .cs-provider-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2227,7 +2384,7 @@
     flex-wrap: wrap;
     padding: 8px 16px;
   }
-  .cs-root .cs-topbar-controls .MuiTextField-root {
+  .cs-root .cs-settings-search {
     width: 156px;
   }
 }
@@ -2237,8 +2394,7 @@
     display: none;
   }
   .cs-root .cs-profiles-grid,
-  .cs-root .cs-unlock-grid,
-  .cs-root .cs-node-grid {
+  .cs-root .cs-unlock-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2298,4 +2454,15 @@
   justify-content: flex-end;
   gap: 8px;
   border-top: 1px solid var(--border-hairline);
+}
+
+.cs-root :is(button, input, select, textarea):focus:not(.monaco-editor *) {
+  outline: none;
+}
+.cs-root
+  :is(button, input, select, textarea):focus-visible:not(.monaco-editor *) {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.cs-root .cs-ghost-btn:focus-visible {
+  border-color: var(--accent);
 }

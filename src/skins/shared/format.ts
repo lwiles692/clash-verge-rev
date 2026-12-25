@@ -40,6 +40,7 @@ export const formatUptime = (uptimeMs: number): string => {
 export const formatLatency = (
   delayMs: number,
   timeout: number = DEFAULT_DELAY_TIMEOUT,
+  zh = false,
 ): string => {
   switch (classifyDelay(delayMs, timeout)) {
     case 'measured':
@@ -47,9 +48,9 @@ export const formatLatency = (
     case 'testing':
       return '...'
     case 'timeout':
-      return 'Timeout'
+      return zh ? '超时' : 'Timeout'
     case 'error':
-      return 'Error'
+      return zh ? '错误' : 'Error'
     default:
       return '--'
   }

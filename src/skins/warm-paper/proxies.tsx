@@ -5,13 +5,20 @@ import { ProxyChainButton } from '@/components/proxy/proxy-chain-button'
 import { ProxyGroups } from '@/components/proxy/proxy-groups'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useProfiles } from '@/hooks/use-profiles'
-import { PRESET_PROXY_NAMES } from '@/hooks/use-proxy-delay-state'
 import { formatLatency, getLatencyTone } from '@/skins/shared/format'
-import type { SkinProxyGroup } from '@/skins/shared/proxy-groups'
-import { useSkinProxies } from '@/skins/shared/use-skin-proxies'
-import { isIdleChain } from '@/types/proxy-view'
+import { groupTypeZh } from '@/skins/shared/labels'
+import {
+  isTestableMember,
+  selectableGroup,
+  type SkinProxyGroup,
+} from '@/skins/shared/proxy-groups'
+import {
+  useSkinGroupDelays,
+  useSkinProxies,
+} from '@/skins/shared/use-skin-proxies'
+import type { ResolvedProxyMember } from '@/types/proxy-view'
 
-import { useWpText } from './i18n'
+import { useWpIsZh, useWpText } from './i18n'
 import {
   EmptyState,
   Icon,
@@ -23,8 +30,6 @@ import {
 const CHAIN_MODE_KEY = 'proxy-chain-mode-enabled'
 
 type NodeSort = 'default' | 'latency' | 'name'
-
-const SELECTABLE_GROUP_TYPES = ['Selector', 'URLTest', 'Fallback']
 
 interface ChainTarget {
   uid: string
@@ -80,6 +85,7 @@ const latencyClass = (delay: number) => {
 }
 
 interface NodeRow {
+  member: ResolvedProxyMember
   index: number
   name: string
   type: string
@@ -90,29 +96,26 @@ interface NodeRow {
 
 const buildRows = (
   entry: SkinProxyGroup,
-  delays:
-    | ((member: SkinProxyGroup['members'][number]['member']) => number)
-    | undefined,
+  delays: ((member: ResolvedProxyMember) => number) | undefined,
 ): NodeRow[] => {
-  const groupSelectable = SELECTABLE_GROUP_TYPES.includes(entry.group.type)
+  const groupSelectable = selectableGroup(entry.group.type)
   return entry.members.map(({ index, member }) => {
     const resolved = member.kind !== 'unresolved'
     return {
       index,
+      member,
       name: member.ref.name,
       type: member.kind === 'node' ? member.node.type : member.kind,
       delay: delays && resolved ? delays(member) : -1,
       selectable: resolved && groupSelectable,
-      testable:
-        resolved &&
-        !isIdleChain(member) &&
-        !PRESET_PROXY_NAMES.includes(member.ref.name),
+      testable: isTestableMember(member),
     }
   })
 }
 
 export const Proxies = () => {
   const text = useWpText()
+  const zh = useWpIsZh()
   const { current: currentProfile } = useProfiles()
   const {
     groups,
@@ -122,10 +125,10 @@ export const Proxies = () => {
     selectNode,
     testNodeDelay,
     testGroupDelay,
-    delaysByGroup,
     isNodeTesting,
     isGroupTesting,
   } = useSkinProxies()
+  const delaysByGroup = useSkinGroupDelays(groups)
 
   const [testingAll, setTestingAll] = useState(false)
   const [isChainMode, setIsChainMode] = useLocalStorage(CHAIN_MODE_KEY, false)
@@ -204,7 +207,7 @@ export const Proxies = () => {
       member && member.kind !== 'unresolved'
         ? (delaysByGroup.get(entry.group.name)?.of(member) ?? -1)
         : -1
-    return `${now} · ${formatLatency(delay)}`
+    return `${now} · ${formatLatency(delay, undefined, zh)}`
   }
 
   const groupDescription = (type: string) => {
@@ -428,7 +431,9 @@ export const Proxies = () => {
                           'tag tag-neutral'
                         }
                       >
-                        {activeGroup.group.type}
+                        {zh
+                          ? groupTypeZh(activeGroup.group.type)
+                          : activeGroup.group.type}
                       </span>
                     </h2>
                     <div className="detail-actions">
@@ -511,7 +516,7 @@ export const Proxies = () => {
                         const isSelected = activeGroup.group.now === row.name
                         const testing = isNodeTesting(
                           activeGroup.group.name,
-                          row.index,
+                          row.member,
                         )
                         const delay = testing ? -2 : row.delay
                         return (
@@ -537,7 +542,13 @@ export const Proxies = () => {
                               <Icon name="check" className="node-check" />
                             </span>
                             <span className="node-card-bottom">
-                              <span className="node-type">{row.type}</span>
+                              <span className="node-type">
+                                {zh && row.type === 'group'
+                                  ? '策略组'
+                                  : zh && row.type === 'unresolved'
+                                    ? '未解析'
+                                    : row.type}
+                              </span>
                               {row.testable ? (
                                 <button
                                   type="button"
@@ -547,15 +558,15 @@ export const Proxies = () => {
                                   onClick={() =>
                                     void testNodeDelay(
                                       activeGroup.group.name,
-                                      row.index,
+                                      row.member,
                                     )
                                   }
                                 >
-                                  {formatLatency(delay)}
+                                  {formatLatency(delay, undefined, zh)}
                                 </button>
                               ) : (
                                 <span className={latencyClass(delay)}>
-                                  {formatLatency(delay)}
+                                  {formatLatency(delay, undefined, zh)}
                                 </span>
                               )}
                             </span>

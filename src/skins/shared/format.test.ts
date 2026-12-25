@@ -49,6 +49,8 @@ describe('formatLatency', () => {
     expect(formatLatency(120)).toBe('120 ms')
     expect(formatLatency(10000, 10000)).toBe('Timeout')
     expect(formatLatency(1e6, 10000)).toBe('Error')
+    expect(formatLatency(10000, 10000, true)).toBe('超时')
+    expect(formatLatency(1e6, 10000, true)).toBe('错误')
   })
 })
 

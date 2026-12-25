@@ -122,7 +122,7 @@ export const useSkinTelemetry = (options: SkinTelemetryOptions = {}) => {
   const { indicator, toggleSystemProxy } = useSystemProxyState()
   const { verge, patchVerge } = useVerge()
   const { currentMode, isPending, onChangeMode } = useClashModeController()
-  const { current: activeProfile } = useProfiles()
+  const { current: activeProfile, profiles } = useProfiles()
 
   const tunEnabled = verge?.enable_tun_mode ?? false
   const setTunEnabled = (nextEnabled: boolean) =>
@@ -152,5 +152,6 @@ export const useSkinTelemetry = (options: SkinTelemetryOptions = {}) => {
     isClashModePending: isPending,
     onChangeMode,
     activeProfile,
+    profiles,
   }
 }

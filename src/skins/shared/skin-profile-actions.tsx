@@ -1,11 +1,6 @@
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { QRCodeSVG } from 'qrcode.react'
-import {
-  useLayoutEffect,
-  useRef,
-  type ComponentType,
-  type ReactNode,
-} from 'react'
+import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { viewProfile } from '@/services/cmds'
@@ -16,87 +11,10 @@ import { openExternalUrl } from '@/utils/open-external-url'
 
 import type { ModalProps } from './native-modal'
 import { SkinDocument } from './skin-document'
+import { SkinMenu } from './skin-menu'
 import { SkinProfileForm } from './skin-profile-form'
 import { SkinSequenceEditor } from './skin-sequence-editor'
-import type {
-  ProfileAction,
-  useProfileOperations,
-} from './use-profile-operations'
-
-function Menu({
-  position,
-  close,
-  children,
-}: {
-  position: Extract<ProfileAction, { kind: 'menu' }>
-  close: () => void
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const panel = ref.current
-    if (!panel) return
-    const { x, y, anchor } = position
-    panel.style.left =
-      Math.max(8, Math.min(x, window.innerWidth - panel.offsetWidth - 8)) + 'px'
-    const top =
-      anchor && y + panel.offsetHeight > window.innerHeight - 8
-        ? anchor.getBoundingClientRect().top - panel.offsetHeight - 4
-        : y
-    panel.style.top =
-      Math.max(8, Math.min(top, window.innerHeight - panel.offsetHeight - 8)) +
-      'px'
-    panel
-      .querySelector<HTMLButtonElement>('button:enabled')
-      ?.focus({ preventScroll: true })
-    const outside = (event: Event) => {
-      if (!panel.contains(event.target as Node)) close()
-    }
-    document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('focusin', outside, true)
-    document.addEventListener('scroll', outside, true)
-    window.addEventListener('blur', close)
-    window.addEventListener('resize', close)
-    return () => {
-      document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('focusin', outside, true)
-      document.removeEventListener('scroll', outside, true)
-      window.removeEventListener('blur', close)
-      window.removeEventListener('resize', close)
-    }
-  }, [position, close])
-  return (
-    <div
-      ref={ref}
-      role="menu"
-      className="skin-menu"
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          close()
-          position.anchor?.focus()
-          return
-        }
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-          e.preventDefault()
-          const buttons = Array.from(
-            e.currentTarget.querySelectorAll<HTMLButtonElement>(
-              'button:enabled',
-            ),
-          )
-          const i = buttons.findIndex((b) => b === document.activeElement)
-          buttons[
-            (i + (e.key === 'ArrowUp' ? -1 : 1) + buttons.length) %
-              buttons.length
-          ]?.focus()
-        }
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
+import type { useProfileOperations } from './use-profile-operations'
 export function SkinProfileActions({
   Modal,
   operations,
@@ -135,10 +53,16 @@ export function SkinProfileActions({
   if (kind === 'menu') {
     const target = action.item
     const updating = updatingIds.includes(uid)
-    const button = (label: string, run: () => void, disabled = false) => (
+    const button = (
+      label: string,
+      run: () => void,
+      disabled = false,
+      className?: string,
+    ) => (
       <button
         type="button"
         role="menuitem"
+        className={className}
         disabled={disabled}
         onClick={() => {
           close()
@@ -149,7 +73,7 @@ export function SkinProfileActions({
       </button>
     )
     return (
-      <Menu position={action} close={close}>
+      <SkinMenu position={action} close={close}>
         {target.home &&
           button(
             t('profiles.components.menu.home'),
@@ -232,8 +156,9 @@ export function SkinProfileActions({
           t('shared.actions.delete'),
           () => onDelete(target),
           current === uid || profileSwitch?.profile === uid,
+          'skin-delete',
         )}
-      </Menu>
+      </SkinMenu>
     )
   }
   if (kind === 'qr') {

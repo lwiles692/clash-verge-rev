@@ -1,7 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
-export const supportedLanguages = [
+const supportedLanguages = [
   'en',
   'ru',
   'zh',
@@ -18,6 +18,29 @@ export const supportedLanguages = [
   'pt',
   'vi',
 ]
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  ru: 'Русский',
+  zh: '简体中文',
+  fa: 'فارسی',
+  tt: 'Татар',
+  id: 'Bahasa Indonesia',
+  ar: 'العربية',
+  ko: '한국어',
+  tr: 'Türkçe',
+  de: 'Deutsch',
+  es: 'Español',
+  jp: '日本語',
+  zhtw: '繁體中文',
+  pt: 'Português',
+  vi: 'Tiếng Việt',
+}
+
+export const languageOptions = supportedLanguages.map((code) => ({
+  code,
+  label: LANGUAGE_LABELS[code] ?? code,
+}))
 
 export const FALLBACK_LANGUAGE = 'zh'
 const LANGUAGE_STORAGE_KEY = 'verge-language'

@@ -7,7 +7,7 @@ import type {
   ProxyViewV1_Serialize,
 } from '@/services/bindings'
 
-import { projectSkinProxyGroups } from './proxy-groups'
+import { projectSkinProxyGroups, skinNodes } from './proxy-groups'
 
 const capabilities = {
   udp: false,
@@ -120,4 +120,27 @@ describe('projectSkinProxyGroups', () => {
     expect(projectSkinProxyGroups(proxy, undefined)).toEqual([])
     expect(projectSkinProxyGroups(undefined, 'rule')).toEqual([])
   })
+})
+
+it('counts each real record once, including nodes outside visible groups', () => {
+  const data = view([group('A', [nodeMember]), group('B', [nodeMember])])
+  for (const name of [
+    'DIRECT',
+    'REJECT',
+    'REJECT-DROP',
+    'PASS',
+    'COMPATIBLE',
+  ]) {
+    data.records[name] = { ...node, name, recordId: name }
+  }
+  data.records.idle = { ...node, name: 'Idle', recordId: 'idle', type: 'Chain' }
+  data.records.n2 = {
+    ...node,
+    recordId: 'n2',
+    source: { kind: 'provider', providerName: 'second', proxyName: 'Node A' },
+  }
+  expect(skinNodes(data).map((member) => member.node.recordId)).toEqual([
+    'n1',
+    'n2',
+  ])
 })

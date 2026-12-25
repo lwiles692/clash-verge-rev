@@ -7,8 +7,9 @@ import { useLogData } from '@/hooks/use-log-data'
 import { useVisibility } from '@/hooks/use-visibility'
 import { openLogsDir } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
+import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
 
-import { useWpText } from './i18n'
+import { useWpIsZh, useWpText } from './i18n'
 import { EmptyState, Icon, Modal, PageHeader } from './primitives'
 
 const LEVEL_TAG: Record<string, string> = {
@@ -66,6 +67,7 @@ const LogFilterPill = ({
 
 export const Logs = () => {
   const text = useWpText()
+  const zh = useWpIsZh()
   const pageVisible = useVisibility()
   const [clashLog, setClashLog] = useClashLog()
   const { response, clearLogs } = useLogData({ enabled: pageVisible })
@@ -140,10 +142,10 @@ export const Logs = () => {
 
   const levelPills: Array<{ value: string; label: string }> = [
     { value: 'all', label: text.levelAll },
-    { value: 'debug', label: 'DEBUG' },
-    { value: 'info', label: 'INFO' },
-    { value: 'warn', label: 'WARN' },
-    { value: 'err', label: 'ERROR' },
+    { value: 'debug', label: zh ? LOG_LEVEL_ZH.debug : 'DEBUG' },
+    { value: 'info', label: zh ? LOG_LEVEL_ZH.info : 'INFO' },
+    { value: 'warn', label: zh ? LOG_LEVEL_ZH.warn : 'WARN' },
+    { value: 'err', label: zh ? LOG_LEVEL_ZH.err : 'ERROR' },
   ]
 
   return (
@@ -289,7 +291,13 @@ export const Logs = () => {
               {virtualRows.map((virtualRow) => {
                 const item = rows[virtualRow.index]
                 const expanded = expandedLog === item
-                const source = logSource(item.payload, item.type)
+                const levelLabel = zh
+                  ? (LOG_LEVEL_ZH[item.type] ?? item.type)
+                  : (LEVEL_LABEL[item.type] ?? item.type.toUpperCase())
+                const source = logSource(
+                  item.payload,
+                  zh ? levelLabel : item.type,
+                )
                 return (
                   <div
                     key={virtualRow.key}
@@ -310,7 +318,7 @@ export const Logs = () => {
                         <span
                           className={LEVEL_TAG[item.type] ?? 'tag tag-neutral'}
                         >
-                          {LEVEL_LABEL[item.type] ?? item.type.toUpperCase()}
+                          {levelLabel}
                         </span>
                       </span>
                       <span className="log-source-cell">{source}</span>
@@ -328,7 +336,7 @@ export const Logs = () => {
                     {expanded ? (
                       <div className="log-detail">
                         <pre className="log-detail-pre">
-                          {`${item.time ?? ''}  [${LEVEL_LABEL[item.type] ?? item.type.toUpperCase()}]  ${item.payload}`}
+                          {`${item.time ?? ''}  [${levelLabel}]  ${item.payload}`}
                         </pre>
                         <div className="log-detail-foot">
                           <span className="foot-note">

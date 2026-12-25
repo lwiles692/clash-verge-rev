@@ -33,6 +33,9 @@ export const NativeModal = ({
       if (!dialog.open) {
         if (typeof dialog.showModal === 'function') dialog.showModal()
         else dialog.setAttribute('open', '')
+        if (!dialog.querySelector('[autofocus]')) {
+          dialog.focus({ preventScroll: true })
+        }
       }
     } else if (dialog.open) {
       if (typeof dialog.close === 'function') dialog.close()
@@ -43,6 +46,7 @@ export const NativeModal = ({
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       className={className}
       aria-label={title}
       style={size ? { inlineSize: size } : undefined}

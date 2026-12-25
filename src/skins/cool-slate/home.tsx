@@ -24,6 +24,7 @@ import {
   formatBytes,
   formatUptime,
 } from '@/skins/shared/format'
+import { groupTypeZh } from '@/skins/shared/labels'
 import type { SkinProxyGroup } from '@/skins/shared/proxy-groups'
 import { useSkinProxies } from '@/skins/shared/use-skin-proxies'
 import {
@@ -115,7 +116,7 @@ const PolicyRow = ({
         <span className="cs-row-text">
           <span className="cs-row-title">{group.name}</span>
           <span className="cs-row-sub">
-            {group.type} ·{' '}
+            {text(groupTypeZh(group.type), group.type)} ·{' '}
             {text(`${members.length} 个节点`, `${members.length} nodes`)}
           </span>
         </span>
@@ -140,6 +141,7 @@ const TrafficChart = ({
   history: readonly ITrafficDataPoint[]
   peak: number
 }) => {
+  const text = useSurgeText()
   const down = buildSeries(history, 'down', peak)
   const up = buildSeries(history, 'up', peak)
   const latest = latestPoint(history)
@@ -156,7 +158,7 @@ const TrafficChart = ({
           viewBox="0 0 920 92"
           preserveAspectRatio="none"
         >
-          <title>Live traffic waveform</title>
+          <title>{text('实时流量波形', 'Live traffic waveform')}</title>
           <defs>
             <linearGradient id="csDlWash" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.14" />
@@ -293,7 +295,7 @@ export const Home = () => {
   const statusLabel = isServiceMode
     ? text('服务模式运行中', 'Service mode active')
     : runningMode === 'Sidecar'
-      ? text('Sidecar 模式运行中', 'Sidecar mode active')
+      ? text('普通模式运行中', 'Sidecar mode active')
       : text('内核未运行', 'Core inactive')
 
   const onUpdateProfile = async () => {

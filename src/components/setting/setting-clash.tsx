@@ -38,13 +38,107 @@ import { useSettingDialog } from './settings-search-context'
 const isWIN = getSystem() === 'windows'
 
 interface Props {
+  hiddenTargets?: readonly (
+    | 'allowLan'
+    | 'ipv6'
+    | 'logLevel'
+    | 'portConfig'
+    | 'external'
+  )[]
   onError: (err: Error) => void
 }
 
-const SettingClash = ({ onError }: Props) => {
+function PortSetting() {
+  const { t } = useTranslation()
+  const portRef = useRef<DialogRef>(null)
+  const displayedMixedPort = useDisplayedMixedPort()
+  return (
+    <>
+      <ClashPortViewer ref={portRef} />
+      <SettingItem
+        data-setting-target="settings.sections.clash.form.fields.portConfig"
+        label={t('settings.sections.clash.form.fields.portConfig')}
+      >
+        <TextField
+          autoComplete="new-password"
+          disabled={false}
+          size="small"
+          value={displayedMixedPort}
+          sx={{ width: 100, input: { py: '7.5px', cursor: 'pointer' } }}
+          onClick={(e) => {
+            portRef.current?.open()
+            ;(e.target as HTMLElement).blur()
+          }}
+        />
+      </SettingItem>
+    </>
+  )
+}
+
+function LogLevelSetting({
+  config,
+  onError,
+  onChangeData,
+}: {
+  config: ReturnType<typeof useClash>
+  onError: Props['onError']
+  onChangeData: (patch: Partial<IConfigData>) => void
+}) {
+  const { t } = useTranslation()
+  const { clash, patchClash } = config
+  const logLevel = clash?.['log-level']
+  const [, setClashLog] = useClashLog()
+  return (
+    <SettingItem
+      data-setting-target="settings.sections.clash.form.fields.logLevel"
+      label={t('settings.sections.clash.form.fields.logLevel')}
+      extra={
+        <TooltipIcon
+          title={t('settings.sections.clash.form.tooltips.logLevel')}
+          sx={{ opacity: '0.7' }}
+        />
+      }
+    >
+      <GuardState
+        value={logLevel === 'warn' ? 'warning' : (logLevel ?? 'info')}
+        onCatch={onError}
+        onFormat={(e: any) => e.target.value}
+        onChange={(e) => onChangeData({ 'log-level': e })}
+        onGuard={(e) => {
+          setClashLog((pre) => ({
+            ...pre!,
+            logLevel: e.toUpperCase() as LogLevel,
+          }))
+          return patchClash({ 'log-level': e })
+        }}
+      >
+        <Select size="small" sx={{ width: 100, '> div': { py: '7.5px' } }}>
+          <MenuItem value="debug">
+            {t('settings.sections.clash.form.options.logLevel.debug')}
+          </MenuItem>
+          <MenuItem value="info">
+            {t('settings.sections.clash.form.options.logLevel.info')}
+          </MenuItem>
+          <MenuItem value="warning">
+            {t('settings.sections.clash.form.options.logLevel.warning')}
+          </MenuItem>
+          <MenuItem value="error">
+            {t('settings.sections.clash.form.options.logLevel.error')}
+          </MenuItem>
+          <MenuItem value="silent">
+            {t('settings.sections.clash.form.options.logLevel.silent')}
+          </MenuItem>
+        </Select>
+      </GuardState>
+    </SettingItem>
+  )
+}
+
+const SettingClash = ({ onError, hiddenTargets }: Props) => {
   const { t } = useTranslation()
 
-  const { clash, version, mutateClash, patchClash } = useClash()
+  const config = useClash()
+  const { clash, version, mutateClash, patchClash } = config
   const { verge, mutateVerge } = useVerge()
   const { current: currentProfile } = useProfiles()
   const dnsEnabled = currentProfile
@@ -52,13 +146,10 @@ const SettingClash = ({ onError }: Props) => {
       verge?.enable_dns_settings ??
       false)
     : false
-  const displayedMixedPort = useDisplayedMixedPort()
-  const [, setClashLog] = useClashLog()
 
   const {
     ipv6,
     'allow-lan': allowLan,
-    'log-level': logLevel,
     'unified-delay': unifiedDelay,
   } = clash ?? {}
 
@@ -69,7 +160,6 @@ const SettingClash = ({ onError }: Props) => {
   const [dnsUpdating, setDnsUpdating] = useState(false)
 
   const webRef = useRef<DialogRef>(null)
-  const portRef = useRef<DialogRef>(null)
   const ctrlRef = useRef<DialogRef>(null)
   const coreRef = useRef<DialogRef>(null)
   const networkRef = useRef<DialogRef>(null)
@@ -145,10 +235,7 @@ const SettingClash = ({ onError }: Props) => {
   return (
     <SettingList title={t('settings.sections.clash.title')}>
       <WebUIViewer ref={webRef} />
-      <ClashPortViewer ref={portRef} />
-      <ControllerViewer ref={ctrlRef} />
       <ClashCoreViewer ref={coreRef} />
-      <NetworkInterfaceViewer ref={networkRef} />
       <DnsViewer ref={dnsRef} />
       <BaseDialog
         open={dnsConfirmation !== null}
@@ -173,7 +260,6 @@ const SettingClash = ({ onError }: Props) => {
           {t('settings.modals.dns.protection.message')}
         </Typography>
       </BaseDialog>
-      <HeaderConfiguration ref={corsRef} />
       <BaseDialog
         open={tunnelPanel === 'menu'}
         title={t('settings.sections.clash.form.fields.tunnels.title')}
@@ -216,31 +302,38 @@ const SettingClash = ({ onError }: Props) => {
       {tunnelPanel === 'tailscale' && (
         <TailscaleViewer onClose={closeTunnelPanel} />
       )}
-      <SettingItem
-        data-setting-target="settings.sections.clash.form.fields.allowLan"
-        label={t('settings.sections.clash.form.fields.allowLan')}
-        extra={
-          <TooltipIcon
-            title={t('settings.sections.clash.form.tooltips.networkInterface')}
-            color={'inherit'}
-            icon={LanRounded}
-            onClick={() => {
-              networkRef.current?.open()
-            }}
-          />
-        }
-      >
-        <GuardState
-          value={allowLan ?? false}
-          valueProps="checked"
-          onCatch={onError}
-          onFormat={switchChangeValue}
-          onChange={(e) => onChangeData({ 'allow-lan': e })}
-          onGuard={(e) => patchClash({ 'allow-lan': e })}
-        >
-          <Switch edge="end" />
-        </GuardState>
-      </SettingItem>
+      {!hiddenTargets?.includes('allowLan') && (
+        <>
+          <NetworkInterfaceViewer ref={networkRef} />
+          <SettingItem
+            data-setting-target="settings.sections.clash.form.fields.allowLan"
+            label={t('settings.sections.clash.form.fields.allowLan')}
+            extra={
+              <TooltipIcon
+                title={t(
+                  'settings.sections.clash.form.tooltips.networkInterface',
+                )}
+                color={'inherit'}
+                icon={LanRounded}
+                onClick={() => {
+                  networkRef.current?.open()
+                }}
+              />
+            }
+          >
+            <GuardState
+              value={allowLan ?? false}
+              valueProps="checked"
+              onCatch={onError}
+              onFormat={switchChangeValue}
+              onChange={(e) => onChangeData({ 'allow-lan': e })}
+              onGuard={(e) => patchClash({ 'allow-lan': e })}
+            >
+              <Switch edge="end" />
+            </GuardState>
+          </SettingItem>
+        </>
+      )}
 
       <SettingItem
         data-setting-target="settings.sections.clash.form.fields.dnsOverwrite"
@@ -266,21 +359,23 @@ const SettingClash = ({ onError }: Props) => {
         />
       </SettingItem>
 
-      <SettingItem
-        data-setting-target="settings.sections.clash.form.fields.ipv6"
-        label={t('settings.sections.clash.form.fields.ipv6')}
-      >
-        <GuardState
-          value={ipv6 ?? false}
-          valueProps="checked"
-          onCatch={onError}
-          onFormat={switchChangeValue}
-          onChange={(e) => onChangeData({ ipv6: e })}
-          onGuard={(e) => patchClash({ ipv6: e })}
+      {!hiddenTargets?.includes('ipv6') && (
+        <SettingItem
+          data-setting-target="settings.sections.clash.form.fields.ipv6"
+          label={t('settings.sections.clash.form.fields.ipv6')}
         >
-          <Switch edge="end" />
-        </GuardState>
-      </SettingItem>
+          <GuardState
+            value={ipv6 ?? false}
+            valueProps="checked"
+            onCatch={onError}
+            onFormat={switchChangeValue}
+            onChange={(e) => onChangeData({ ipv6: e })}
+            onGuard={(e) => patchClash({ ipv6: e })}
+          >
+            <Switch edge="end" />
+          </GuardState>
+        </SettingItem>
+      )}
 
       <SettingItem
         data-setting-target="settings.sections.clash.form.fields.unifiedDelay"
@@ -304,83 +399,39 @@ const SettingClash = ({ onError }: Props) => {
         </GuardState>
       </SettingItem>
 
-      <SettingItem
-        data-setting-target="settings.sections.clash.form.fields.logLevel"
-        label={t('settings.sections.clash.form.fields.logLevel')}
-        extra={
-          <TooltipIcon
-            title={t('settings.sections.clash.form.tooltips.logLevel')}
-            sx={{ opacity: '0.7' }}
-          />
-        }
-      >
-        <GuardState
-          value={logLevel === 'warn' ? 'warning' : (logLevel ?? 'info')}
-          onCatch={onError}
-          onFormat={(e: any) => e.target.value}
-          onChange={(e) => onChangeData({ 'log-level': e })}
-          onGuard={(e) => {
-            setClashLog((pre) => ({
-              ...pre!,
-              logLevel: e.toUpperCase() as LogLevel,
-            }))
-            return patchClash({ 'log-level': e })
-          }}
-        >
-          <Select size="small" sx={{ width: 100, '> div': { py: '7.5px' } }}>
-            <MenuItem value="debug">
-              {t('settings.sections.clash.form.options.logLevel.debug')}
-            </MenuItem>
-            <MenuItem value="info">
-              {t('settings.sections.clash.form.options.logLevel.info')}
-            </MenuItem>
-            <MenuItem value="warning">
-              {t('settings.sections.clash.form.options.logLevel.warning')}
-            </MenuItem>
-            <MenuItem value="error">
-              {t('settings.sections.clash.form.options.logLevel.error')}
-            </MenuItem>
-            <MenuItem value="silent">
-              {t('settings.sections.clash.form.options.logLevel.silent')}
-            </MenuItem>
-          </Select>
-        </GuardState>
-      </SettingItem>
-
-      <SettingItem
-        data-setting-target="settings.sections.clash.form.fields.portConfig"
-        label={t('settings.sections.clash.form.fields.portConfig')}
-      >
-        <TextField
-          autoComplete="new-password"
-          disabled={false}
-          size="small"
-          value={displayedMixedPort}
-          sx={{ width: 100, input: { py: '7.5px', cursor: 'pointer' } }}
-          onClick={(e) => {
-            portRef.current?.open()
-            ;(e.target as HTMLElement).blur()
-          }}
+      {!hiddenTargets?.includes('logLevel') && (
+        <LogLevelSetting
+          config={config}
+          onError={onError}
+          onChangeData={onChangeData}
         />
-      </SettingItem>
+      )}
 
-      <SettingItem
-        data-setting-target="settings.sections.clash.form.fields.external"
-        label={t('settings.sections.clash.form.fields.external')}
-        extra={
-          <TooltipIcon
-            title={t('settings.sections.externalCors.tooltips.open')}
-            icon={SettingsRounded}
-            onClick={(e) => {
-              e.stopPropagation()
-              corsRef.current?.open()
+      {!hiddenTargets?.includes('portConfig') && <PortSetting />}
+
+      {!hiddenTargets?.includes('external') && (
+        <>
+          <ControllerViewer ref={ctrlRef} />
+          <HeaderConfiguration ref={corsRef} />
+          <SettingItem
+            data-setting-target="settings.sections.clash.form.fields.external"
+            label={t('settings.sections.clash.form.fields.external')}
+            extra={
+              <TooltipIcon
+                title={t('settings.sections.externalCors.tooltips.open')}
+                icon={SettingsRounded}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  corsRef.current?.open()
+                }}
+              />
+            }
+            onClick={() => {
+              ctrlRef.current?.open()
             }}
           />
-        }
-        onClick={() => {
-          ctrlRef.current?.open()
-        }}
-      />
+        </>
+      )}
 
       <SettingItem
         data-setting-target="settings.sections.clash.form.fields.webUI"

@@ -4,19 +4,12 @@ import { useCallback, useEffect, useReducer } from 'react'
 import { useVerge } from '@/hooks/use-verge'
 import delayManager, { type DelayUpdate } from '@/services/delay'
 import {
+  PRESET_PROXY_NAMES,
   isInteractableMember,
   isIdleChain,
   memberDetails,
   type ResolvedProxyMember,
 } from '@/types/proxy-view'
-
-export const PRESET_PROXY_NAMES = [
-  'DIRECT',
-  'REJECT',
-  'REJECT-DROP',
-  'PASS',
-  'COMPATIBLE',
-]
 
 const identity = (previous: DelayUpdate, next: DelayUpdate): DelayUpdate =>
   previous.delay === next.delay &&

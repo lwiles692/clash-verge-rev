@@ -16,6 +16,12 @@ import {
 } from './text'
 import { SearchInput, SurgeTopbar } from './ui'
 
+const behaviorZh = {
+  Classical: '经典规则',
+  Domain: '域名',
+  IpCidr: 'IP 网段',
+}
+
 const RuleRow = ({
   index,
   label,
@@ -177,7 +183,7 @@ export const Rules = () => {
                 typeof provider.proxy === 'string' ? provider.proxy : undefined
               const behavior =
                 typeof provider.behavior === 'string'
-                  ? provider.behavior
+                  ? text(behaviorZh[provider.behavior], provider.behavior)
                   : provider.behavior.Unknown
               return (
                 <div key={provider.name} className="cs-prov-card">
@@ -203,7 +209,7 @@ export const Rules = () => {
         ) : null}
 
         <div className="cs-toolbar-inline">
-          <div className="cs-toolbar-group">
+          <div className="cs-toolbar-group cs-rule-filters">
             <SearchInput
               value={query}
               onChange={setQuery}
@@ -213,44 +219,32 @@ export const Rules = () => {
                 'Search domain, CIDR, process or policy...',
               )}
             />
-            <div className="cs-pill-strip">
-              <button
-                type="button"
-                className={`cs-pill-tab${activeBucket === 'all' ? ' cs-active' : ''}`}
-                onClick={() => setBucket('all')}
-              >
-                {text('全部', 'All')}
-              </button>
+            <select
+              className="cs-set-select"
+              aria-label={text('规则类型', 'Rule type')}
+              value={activeBucket}
+              onChange={(event) => setBucket(event.target.value)}
+            >
+              <option value="all">{text('全部类型', 'All types')}</option>
               {buckets.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={`cs-pill-tab${activeBucket === item ? ' cs-active' : ''}`}
-                  onClick={() => setBucket(item)}
-                >
+                <option key={item} value={item}>
                   {item}
-                </button>
+                </option>
               ))}
-            </div>
-            <div className="cs-pill-strip">
-              <button
-                type="button"
-                className={`cs-pill-tab${activePolicy === 'all' ? ' cs-active' : ''}`}
-                onClick={() => setPolicy('all')}
-              >
-                {text('全部策略', 'All policies')}
-              </button>
+            </select>
+            <select
+              className="cs-set-select"
+              aria-label={text('目标策略', 'Target policy')}
+              value={activePolicy}
+              onChange={(event) => setPolicy(event.target.value)}
+            >
+              <option value="all">{text('全部策略', 'All policies')}</option>
               {policies.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={`cs-pill-tab${activePolicy === name ? ' cs-active' : ''}`}
-                  onClick={() => setPolicy(name)}
-                >
+                <option key={name} value={name}>
                   {name}
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
           </div>
           <span className="cs-panel-meta cs-mono">
             {text(
@@ -264,7 +258,7 @@ export const Rules = () => {
           <div className="cs-vhead cs-rule-cols">
             <span>#</span>
             <span>{text('规则类型', 'Type')}</span>
-            <span>{text('匹配条件 (Payload)', 'Payload')}</span>
+            <span>{text('匹配条件', 'Payload')}</span>
             <span>{text('目标策略', 'Policy')}</span>
             <span className="cs-align-right">
               {text('来源 / 备注', 'Source')}

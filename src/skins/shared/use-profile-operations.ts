@@ -14,7 +14,7 @@ import { revalidateQuery } from '@/services/query-client'
 
 import { importProfileWithRetry } from './import-profile'
 
-export type ProfileAction =
+type ProfileAction =
   | {
       kind: 'menu'
       item: IProfileItem

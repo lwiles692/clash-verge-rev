@@ -702,7 +702,7 @@ export const Home = () => {
               <dd>
                 <span>{currentNodeName || '--'}</span>
                 <span className={nodeLatencyClass}>
-                  {formatLatency(nodeDelay)}
+                  {formatLatency(nodeDelay, undefined, isZh)}
                 </span>
               </dd>
             </div>

@@ -79,6 +79,7 @@ const ConnectionRow = ({
   onSelect: () => void
   onClose: () => void
 }) => {
+  const text = useSurgeText()
   const outbound = classifyConnectionOutbound(connection.chains)
   const chains = connection.chains ?? []
   const ordered = reverseChains(chains)
@@ -160,7 +161,7 @@ const ConnectionRow = ({
           <button
             type="button"
             className="cs-row-close"
-            title="断开连接"
+            title={text('断开连接', 'Close connection')}
             onClick={(event) => {
               event.stopPropagation()
               onClose()

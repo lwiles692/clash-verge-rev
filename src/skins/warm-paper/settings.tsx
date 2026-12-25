@@ -1,8 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import type { DialogRef } from '@/components/base'
+import { ClashPortViewer } from '@/components/setting/mods/clash-port-viewer'
+import { NetworkInterfaceViewer } from '@/components/setting/mods/network-interface-viewer'
+import { SysproxyViewer } from '@/components/setting/mods/sysproxy-viewer'
+import { TunViewer } from '@/components/setting/mods/tun-viewer'
 import SettingClash from '@/components/setting/setting-clash'
-import SettingSystem from '@/components/setting/setting-system'
 import SettingVergeAdvanced from '@/components/setting/setting-verge-advanced'
 import SettingVergeBasic from '@/components/setting/setting-verge-basic'
 import { SkinCenterDialog } from '@/components/skin/skin-center-dialog'
@@ -13,32 +17,15 @@ import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
 import { saveProxyPorts, type ProxyPortSettings } from '@/services/cmds'
-import { supportedLanguages } from '@/services/i18n'
+import { languageOptions } from '@/services/i18n'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
+import { ServiceViewer } from '@/skins/shared/service-viewer'
 
 import { useWpText } from './i18n'
-import { Icon, PageHeader } from './primitives'
+import { Icon, Modal, PageHeader } from './primitives'
 
 type SettingsTab = 'general' | 'system' | 'appearance' | 'ports' | 'core'
-
-const LANGUAGE_LABELS: Record<string, string> = {
-  en: 'English',
-  ru: 'Русский',
-  zh: '简体中文',
-  fa: 'فارسی',
-  tt: 'Татар',
-  id: 'Bahasa Indonesia',
-  ar: 'العربية',
-  ko: '한국어',
-  tr: 'Türkçe',
-  de: 'Deutsch',
-  es: 'Español',
-  jp: '日本語',
-  zhtw: '繁體中文',
-  pt: 'Português',
-  vi: 'Tiếng Việt',
-}
 
 const MIXED_PORT_MIN = 1024
 const MIXED_PORT_MAX = 65535
@@ -106,6 +93,12 @@ const CollapsiblePanel = ({
 
 export const Settings = () => {
   const text = useWpText()
+  const { t } = useTranslation()
+  const proxyRef = useRef<DialogRef>(null)
+  const tunRef = useRef<DialogRef>(null)
+  const networkRef = useRef<DialogRef>(null)
+  const portRef = useRef<DialogRef>(null)
+  const [serviceOpen, setServiceOpen] = useState(false)
   const [tab, setTab] = useState<SettingsTab>('general')
   const skinRef = useRef<DialogRef>(null)
 
@@ -209,31 +202,43 @@ export const Settings = () => {
     { key: 'core', label: text.tabCoreAdvanced },
   ]
 
+  const settingsButton = (title: string, onClick: () => void) => (
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+    >
+      <Icon name="sliders" />
+    </button>
+  )
+
   const toggleRow = (
     id: string,
     label: string,
     help: string,
     checked: boolean,
     onChange: (value: boolean) => void,
-    disabled?: boolean,
-    warn?: string,
+    options?: { disabled?: boolean; warn?: string; action?: ReactNode },
   ) => (
     <div className="setting-row">
       <div>
         <label className="setting-row-label" htmlFor={id}>
           {label}
         </label>
-        <div className={`setting-row-help${warn ? ' is-warn' : ''}`}>
-          {warn ?? help}
+        <div className={`setting-row-help${options?.warn ? ' is-warn' : ''}`}>
+          {options?.warn ?? help}
         </div>
       </div>
       <div className="setting-control">
+        {options?.action}
         <input
           id={id}
           type="checkbox"
           className="switch-input"
           checked={checked}
-          disabled={disabled}
+          disabled={options?.disabled}
           onChange={(event) => onChange(event.target.checked)}
         />
       </div>
@@ -302,7 +307,7 @@ export const Settings = () => {
                 (value) => patchVergeValue({ auto_close_connection: value }),
               )}
               <CollapsiblePanel label={text.fullSettingsBasic}>
-                <SettingVergeBasic onError={onError} />
+                <SettingVergeBasic additionalOnly onError={onError} />
               </CollapsiblePanel>
             </div>
           </div>
@@ -313,6 +318,14 @@ export const Settings = () => {
             <div className="form-section">
               <div className="form-section-head">
                 <h2 className="form-section-title">{text.systemSection}</h2>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  aria-haspopup="dialog"
+                  onClick={() => setServiceOpen(true)}
+                >
+                  {t('home.components.systemInfo.badges.serviceMode')}
+                </button>
               </div>
               {toggleRow(
                 'wp-system-proxy',
@@ -322,16 +335,27 @@ export const Settings = () => {
                 (value) => {
                   toggleSystemProxy(value).catch(onError)
                 },
-                runState.mode === 'NotRunning',
+                {
+                  disabled: runState.mode === 'NotRunning',
+                  action: settingsButton(
+                    t('settings.modals.sysproxy.title'),
+                    () => proxyRef.current?.open(),
+                  ),
+                },
               )}
               {toggleRow(
                 'wp-tun-mode',
                 text.tunMode,
                 text.tunModeHelp,
-                (verge?.enable_tun_mode ?? false) && isTunModeAvailable,
+                verge?.enable_tun_mode ?? false,
                 (value) => patchVergeValue({ enable_tun_mode: value }),
-                !isTunModeAvailable,
-                isTunModeAvailable ? undefined : text.tunUnavailable,
+                {
+                  disabled: !isTunModeAvailable && !verge?.enable_tun_mode,
+                  warn: isTunModeAvailable ? undefined : text.tunUnavailable,
+                  action: settingsButton(t('settings.modals.tun.title'), () =>
+                    tunRef.current?.open(),
+                  ),
+                },
               )}
               {toggleRow(
                 'wp-allow-lan',
@@ -341,10 +365,22 @@ export const Settings = () => {
                 (value) => {
                   patchClash({ 'allow-lan': value }).catch(onError)
                 },
+                {
+                  action: settingsButton(
+                    t('settings.modals.networkInterface.title'),
+                    () => networkRef.current?.open(),
+                  ),
+                },
               )}
-              <CollapsiblePanel label={text.fullSettingsSystem}>
-                <SettingSystem onError={onError} />
-              </CollapsiblePanel>
+              <SysproxyViewer ref={proxyRef} />
+              <TunViewer ref={tunRef} />
+              <NetworkInterfaceViewer ref={networkRef} />
+              {serviceOpen && (
+                <ServiceViewer
+                  Modal={Modal}
+                  onClose={() => setServiceOpen(false)}
+                />
+              )}
             </div>
           </div>
         ) : null}
@@ -413,9 +449,9 @@ export const Settings = () => {
                       patchVergeValue({ language: event.target.value })
                     }
                   >
-                    {supportedLanguages.map((code) => (
+                    {languageOptions.map(({ code, label }) => (
                       <option key={code} value={code}>
-                        {LANGUAGE_LABELS[code] ?? code}
+                        {label}
                       </option>
                     ))}
                   </select>
@@ -431,6 +467,15 @@ export const Settings = () => {
             <div className="form-section">
               <div className="form-section-head">
                 <h2 className="form-section-title">{text.coreSection}</h2>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  aria-haspopup="dialog"
+                  onClick={() => portRef.current?.open()}
+                >
+                  {t('settings.sections.clash.form.fields.portConfig')}
+                </button>
+                <ClashPortViewer ref={portRef} />
               </div>
               <div className="setting-row" style={{ alignItems: 'start' }}>
                 <div>
@@ -477,7 +522,10 @@ export const Settings = () => {
                 </div>
               </div>
               <CollapsiblePanel label={text.fullSettingsClash}>
-                <SettingClash onError={onError} />
+                <SettingClash
+                  hiddenTargets={['allowLan', 'ipv6', 'logLevel', 'portConfig']}
+                  onError={onError}
+                />
               </CollapsiblePanel>
             </div>
           </div>
@@ -531,7 +579,7 @@ export const Settings = () => {
                 </div>
               </div>
               <CollapsiblePanel label={text.fullSettingsAdvanced}>
-                <SettingVergeAdvanced onError={onError} />
+                <SettingVergeAdvanced />
               </CollapsiblePanel>
             </div>
           </div>

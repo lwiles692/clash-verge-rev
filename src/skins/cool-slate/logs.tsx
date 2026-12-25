@@ -6,16 +6,17 @@ import { useLogData } from '@/hooks/use-log-data'
 import { useVisibility } from '@/hooks/use-visibility'
 import { openLogsDir } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
+import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
 
 import { useSurgeText } from './text'
 import { SearchInput, SurgeTopbar } from './ui'
 
 const LEVEL_FILTERS: Array<{ key: LogFilter; zh: string; en: string }> = [
   { key: 'all', zh: '全部', en: 'All' },
-  { key: 'info', zh: 'Info', en: 'Info' },
-  { key: 'warn', zh: 'Warning', en: 'Warning' },
-  { key: 'err', zh: 'Error', en: 'Error' },
-  { key: 'debug', zh: 'Debug', en: 'Debug' },
+  { key: 'info', zh: LOG_LEVEL_ZH.info, en: 'Info' },
+  { key: 'warn', zh: LOG_LEVEL_ZH.warning, en: 'Warning' },
+  { key: 'err', zh: LOG_LEVEL_ZH.error, en: 'Error' },
+  { key: 'debug', zh: LOG_LEVEL_ZH.debug, en: 'Debug' },
 ]
 
 const levelLabel = (type: string) => {
@@ -34,11 +35,15 @@ const levelLabel = (type: string) => {
 }
 
 const LogRow = ({ log }: { log: ILogItem }) => {
-  const level = levelLabel(log.type)
+  const text = useSurgeText()
+  const type = log.type.toLowerCase()
+  const level = levelLabel(type)
   return (
     <div className="cs-log-row">
       <span className="cs-log-time">{log.time ?? '--'}</span>
-      <span className={`cs-log-level ${level.className}`}>{level.text}</span>
+      <span className={`cs-log-level ${level.className}`}>
+        {text(LOG_LEVEL_ZH[type] ?? level.text, level.text)}
+      </span>
       <span className="cs-log-msg">{log.payload}</span>
     </div>
   )
@@ -63,7 +68,8 @@ export const Logs = () => {
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase()
     const result = (logData ?? []).filter((item) => {
-      if (filter !== 'all' && !item.type.includes(filter)) return false
+      if (filter !== 'all' && !item.type.toLowerCase().includes(filter))
+        return false
       if (!normalized) return true
       return `${item.time ?? ''} ${item.type} ${item.payload}`
         .toLowerCase()

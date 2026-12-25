@@ -21,6 +21,7 @@ import {
   isValidSkinId,
   resolveSkinUiPreset,
   SKIN_UI_PRESETS,
+  PRESET_LABEL_KEYS,
 } from '@/features/skin/theme-resolver'
 import { showNotice } from '@/services/notice-service'
 import {
@@ -43,11 +44,6 @@ interface Props {
 type PaletteMode = 'light' | 'dark'
 
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
-const PRESET_LABEL_KEYS = {
-  classic: 'settings.components.verge.skin.builtinSkins.classic.name',
-  'warm-paper': 'settings.components.verge.skin.builtinSkins.warmPaper.name',
-  'cool-slate': 'settings.components.verge.skin.builtinSkins.coolSlate.name',
-} as const satisfies Record<SkinUiPreset, string>
 const PALETTE_MODES: readonly PaletteMode[] = ['light', 'dark']
 const PALETTE_KEYS: readonly (keyof SkinPaletteTokens)[] = [
   'primary_color',

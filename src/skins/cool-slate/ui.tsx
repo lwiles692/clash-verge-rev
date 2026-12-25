@@ -10,7 +10,7 @@ import type { LatencyTone } from '@/skins/shared/format'
 import { NativeModal, type ModalProps } from '@/skins/shared/native-modal'
 
 import { CsIcon } from './icons'
-import { useSurgeText } from './text'
+import { useSurgeChinese, useSurgeText } from './text'
 
 const TONE_CLASS: Record<LatencyTone, string> = {
   good: 'cs-lat-good',
@@ -34,6 +34,7 @@ export const LatencyPill = ({
   timeout?: number
   onTest?: () => void
 }) => {
+  const zh = useSurgeChinese()
   const value = testing ? -2 : delayMs
   const tone = getLatencyTone(value, timeout)
   const className = `cs-latency ${TONE_CLASS[tone]}${testing ? ' cs-testing' : ''}`
@@ -49,14 +50,14 @@ export const LatencyPill = ({
         }}
       >
         <span className="cs-lat-dot" />
-        {formatLatency(value, timeout)}
+        {formatLatency(value, timeout, zh)}
       </button>
     )
   }
   return (
     <span className={className}>
       <span className="cs-lat-dot" />
-      {formatLatency(value, timeout)}
+      {formatLatency(value, timeout, zh)}
     </span>
   )
 }

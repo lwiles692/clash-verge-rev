@@ -217,7 +217,7 @@ export const Profiles = () => {
       let succeeded = 0
       let failed = 0
       for (const file of paths) {
-        const name = file.split(/\/|\\/).pop() ?? 'New Profile'
+        const name = file.split(/\/|\\/).pop() ?? text('新配置', 'New Profile')
         if (!file.endsWith('.yaml') && !file.endsWith('.yml')) {
           failed += 1
           showNotice.warning(
@@ -457,7 +457,7 @@ export const Profiles = () => {
                 void onImport()
               }}
               placeholder={text(
-                '粘贴订阅链接（Clash / Mihomo YAML），或直接将 .yaml 文件拖入下方...',
+                '粘贴 Clash / Mihomo YAML 订阅链接，或直接将 .yaml 文件拖入下方...',
                 'Paste a Clash / Mihomo YAML URL, or drop a .yaml file below...',
               )}
             />
@@ -550,7 +550,7 @@ export const Profiles = () => {
                 </span>
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    {text('全局扩展配置（Merge）', 'Global merge')}
+                    {text('全局扩展配置', 'Global merge')}
                   </div>
                   <div className="cs-set-desc">
                     {text(
@@ -581,7 +581,7 @@ export const Profiles = () => {
                 </span>
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    {text('全局扩展脚本（JavaScript）', 'Global script')}
+                    {text('全局扩展脚本', 'Global script')}
                   </div>
                   <div className="cs-set-desc">
                     {text(
@@ -616,7 +616,7 @@ export const Profiles = () => {
                 </span>
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    {text('运行时最终配置（Runtime YAML）', 'Runtime YAML')}
+                    {text('运行时最终配置', 'Runtime YAML')}
                   </div>
                   <div className="cs-set-desc">
                     {text(

@@ -111,7 +111,7 @@ const ClassicSettingPage = () => {
                 <SettingVergeBasic onError={onError} />
               </Box>
               <Box sx={cardSx}>
-                <SettingVergeAdvanced onError={onError} />
+                <SettingVergeAdvanced />
               </Box>
             </Grid>
           </Grid>

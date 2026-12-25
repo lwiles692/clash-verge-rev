@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 import { getAppUptime, type RunState, type RunningMode } from '@/services/cmds'
 import { useQuery } from '@/services/query-client'
 import { useAppReads, useRunState } from '@/store/app-store-context'
@@ -37,15 +39,26 @@ export function useSystemState() {
 }
 
 export function useAppUptime(enabled = true) {
-  const { data: uptime = 0 } = useQuery({
+  const { data: sample } = useQuery({
     queryKey: appUptimeQueryKey,
-    queryFn: getAppUptime,
+    queryFn: async () => ({
+      baseMs: await getAppUptime(),
+      capturedAt: Date.now(),
+    }),
     enabled,
-    refetchInterval: enabled ? 3000 : false,
+    refetchInterval: enabled ? 15000 : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: 1,
   })
 
-  return uptime
+  const [now, setNow] = useState(Date.now)
+  const running = enabled && sample != null && sample.baseMs > 0
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
+
+  return running ? sample.baseMs + Math.max(0, now - sample.capturedAt) : 0
 }

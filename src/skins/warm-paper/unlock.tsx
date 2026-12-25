@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react'
 
+import {
+  unlockName,
+  unlockRegion,
+  unlockStatusLabel,
+} from '@/skins/shared/labels'
 import { useSkinUnlock } from '@/skins/shared/use-skin-unlock'
 
-import { useWpText } from './i18n'
+import { useWpIsZh, useWpText } from './i18n'
 import {
   EmptyState,
   Icon,
@@ -50,6 +55,7 @@ const TONE_DOT: Record<UnlockTone, string> = {
 
 export const Unlock = () => {
   const text = useWpText()
+  const zh = useWpIsZh()
   const {
     unlockItems,
     isCheckingAll,
@@ -98,7 +104,8 @@ export const Unlock = () => {
   const toneDescription = (tone: UnlockTone, status: string) => {
     if (tone === 'ok') return text.unlockReachable
     if (tone === 'pending') return text.unlockNotChecked
-    return status
+    if (!zh && !/\p{Script=Han}/u.test(status)) return status
+    return unlockStatusLabel(status, zh)
   }
 
   const checkedCount = unlockItems.length - loadingItems.length
@@ -274,10 +281,12 @@ export const Unlock = () => {
                       <Icon name={serviceIcon(item.name)} />
                     </div>
                     <div>
-                      <h2 className="service-title">{item.name}</h2>
+                      <h2 className="service-title">
+                        {unlockName(item.name, zh)}
+                      </h2>
                       <div className="service-cat">
                         {item.region
-                          ? `${text.unlockRegion} ${item.region}`
+                          ? `${text.unlockRegion} ${unlockRegion(item.region, zh)}`
                           : text.unlockNoRegion}
                       </div>
                     </div>

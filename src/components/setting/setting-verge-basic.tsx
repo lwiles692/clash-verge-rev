@@ -9,13 +9,11 @@ import { SkinCenterDialog } from '@/components/skin/skin-center-dialog'
 import { useVerge } from '@/hooks/use-verge'
 import { navigationItems } from '@/pages/_navigation-meta'
 import { copyClashEnv } from '@/services/cmds'
-import { supportedLanguages } from '@/services/i18n'
+import { languageOptions } from '@/services/i18n'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import getSystem from '@/utils/get-system'
 
-import { BackupViewer } from './mods/backup-viewer'
-import { ConfigViewer } from './mods/config-viewer'
 import { GuardState } from './mods/guard-state'
 import { HotkeyViewer } from './mods/hotkey-viewer'
 import { LayoutViewer } from './mods/layout-viewer'
@@ -23,37 +21,15 @@ import { MiscViewer } from './mods/misc-viewer'
 import { SettingItem, SettingList } from './mods/setting-comp'
 import { ThemeModeSwitch } from './mods/theme-mode-switch'
 import { ThemeViewer } from './mods/theme-viewer'
-import { UpdateViewer } from './mods/update-viewer'
 
 interface Props {
+  additionalOnly?: boolean
   onError?: (err: Error) => void
 }
 
 const OS = getSystem()
 
-const languageOptions = supportedLanguages.map((code) => {
-  const labels: { [key: string]: string } = {
-    en: 'English',
-    ru: 'Русский',
-    zh: '简体中文',
-    fa: 'فارسی',
-    tt: 'Татар',
-    id: 'Bahasa Indonesia',
-    ar: 'العربية',
-    ko: '한국어',
-    tr: 'Türkçe',
-    de: 'Deutsch',
-    es: 'Español',
-    jp: '日本語',
-    zhtw: '繁體中文',
-    pt: 'Português',
-    vi: 'Tiếng Việt',
-  }
-  const label = labels[code] || code
-  return { code, label }
-})
-
-const SettingVergeBasic = ({ onError }: Props) => {
+const SettingVergeBasic = ({ onError, additionalOnly }: Props) => {
   const { t } = useTranslation()
 
   const { verge, patchVerge, mutateVerge } = useVerge()
@@ -65,14 +41,11 @@ const SettingVergeBasic = ({ onError }: Props) => {
     startup_script,
     start_page,
   } = verge ?? {}
-  const configRef = useRef<DialogRef>(null)
   const hotkeyRef = useRef<DialogRef>(null)
   const miscRef = useRef<DialogRef>(null)
   const skinRef = useRef<DialogRef>(null)
   const themeRef = useRef<DialogRef>(null)
   const layoutRef = useRef<DialogRef>(null)
-  const updateRef = useRef<DialogRef>(null)
-  const backupRef = useRef<DialogRef>(null)
 
   const onChangeData = (patch: any) => {
     mutateVerge((prev) => ({ ...prev, ...patch }))
@@ -94,49 +67,50 @@ const SettingVergeBasic = ({ onError }: Props) => {
 
   return (
     <SettingList title={t('settings.components.verge.basic.title')}>
-      <SkinCenterDialog ref={skinRef} />
+      {!additionalOnly && <SkinCenterDialog ref={skinRef} />}
       <ThemeViewer ref={themeRef} />
-      <ConfigViewer ref={configRef} />
       <HotkeyViewer ref={hotkeyRef} />
       <MiscViewer ref={miscRef} />
       <LayoutViewer ref={layoutRef} />
-      <UpdateViewer ref={updateRef} />
-      <BackupViewer ref={backupRef} />
 
-      <SettingItem
-        data-setting-target="settings.components.verge.basic.fields.language"
-        label={t('settings.components.verge.basic.fields.language')}
-      >
-        <GuardState
-          value={language ?? 'en'}
-          onCatch={onError}
-          onFormat={(e: any) => e.target.value}
-          onChange={(e) => onChangeData({ language: e })}
-          onGuard={(e) => patchVerge({ language: e })}
+      {!additionalOnly && (
+        <SettingItem
+          data-setting-target="settings.components.verge.basic.fields.language"
+          label={t('settings.components.verge.basic.fields.language')}
         >
-          <Select size="small" sx={{ width: 110, '> div': { py: '7.5px' } }}>
-            {languageOptions.map(({ code, label }) => (
-              <MenuItem key={code} value={code}>
-                {label}
-              </MenuItem>
-            ))}
-          </Select>
-        </GuardState>
-      </SettingItem>
+          <GuardState
+            value={language ?? 'en'}
+            onCatch={onError}
+            onFormat={(e: any) => e.target.value}
+            onChange={(e) => onChangeData({ language: e })}
+            onGuard={(e) => patchVerge({ language: e })}
+          >
+            <Select size="small" sx={{ width: 110, '> div': { py: '7.5px' } }}>
+              {languageOptions.map(({ code, label }) => (
+                <MenuItem key={code} value={code}>
+                  {label}
+                </MenuItem>
+              ))}
+            </Select>
+          </GuardState>
+        </SettingItem>
+      )}
 
-      <SettingItem
-        data-setting-target="settings.components.verge.basic.fields.themeMode"
-        label={t('settings.components.verge.basic.fields.themeMode')}
-      >
-        <GuardState
-          value={theme_mode}
-          onCatch={onError}
-          onChange={(e) => onChangeData({ theme_mode: e })}
-          onGuard={(e) => patchVerge({ theme_mode: e })}
+      {!additionalOnly && (
+        <SettingItem
+          data-setting-target="settings.components.verge.basic.fields.themeMode"
+          label={t('settings.components.verge.basic.fields.themeMode')}
         >
-          <ThemeModeSwitch />
-        </GuardState>
-      </SettingItem>
+          <GuardState
+            value={theme_mode}
+            onCatch={onError}
+            onChange={(e) => onChangeData({ theme_mode: e })}
+            onGuard={(e) => patchVerge({ theme_mode: e })}
+          >
+            <ThemeModeSwitch />
+          </GuardState>
+        </SettingItem>
+      )}
 
       {OS !== 'linux' && (
         <SettingItem
@@ -277,11 +251,13 @@ const SettingVergeBasic = ({ onError }: Props) => {
         </GuardState>
       </SettingItem>
 
-      <SettingItem
-        data-setting-target="settings.components.verge.basic.fields.skinCenter"
-        onClick={() => skinRef.current?.open()}
-        label={t('settings.components.verge.basic.fields.skinCenter')}
-      />
+      {!additionalOnly && (
+        <SettingItem
+          data-setting-target="settings.components.verge.basic.fields.skinCenter"
+          onClick={() => skinRef.current?.open()}
+          label={t('settings.components.verge.basic.fields.skinCenter')}
+        />
+      )}
 
       <SettingItem
         data-setting-target="settings.components.verge.basic.fields.themeSetting"

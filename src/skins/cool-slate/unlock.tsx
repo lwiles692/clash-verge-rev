@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react'
 
 import { useProfiles } from '@/hooks/use-profiles'
+import {
+  unlockName,
+  unlockRegion,
+  unlockStatusLabel,
+} from '@/skins/shared/labels'
 import { useSkinUnlock } from '@/skins/shared/use-skin-unlock'
 
 import { CsIcon } from './icons'
@@ -8,27 +13,13 @@ import {
   formatClockTime,
   initialsOf,
   unlockTone,
+  useSurgeChinese,
   useSurgeText,
   type UnlockTone,
 } from './text'
 import { SurgeTopbar } from './ui'
 
 type StatusFilter = 'all' | UnlockTone
-
-const STATUS_LABELS: Record<string, { zh: string; en: string }> = {
-  Yes: { zh: '完整解锁', en: 'Unlocked' },
-  'Originals Only': { zh: '仅自制剧', en: 'Originals only' },
-  Soon: { zh: '即将上线', en: 'Coming soon' },
-  Risky: { zh: '部分受限', en: 'Risky' },
-  Completed: { zh: '已完成', en: 'Completed' },
-  No: { zh: '不支持', en: 'Unsupported' },
-  Blocked: { zh: '已封锁', en: 'Blocked' },
-  'Disallowed ISP': { zh: 'ISP 受限', en: 'Disallowed ISP' },
-  'Unsupported Country/Region': {
-    zh: '不支持该地区',
-    en: 'Unsupported region',
-  },
-}
 
 const TONE_CLASS: Record<UnlockTone, string> = {
   unlocked: 'cs-good',
@@ -37,16 +28,9 @@ const TONE_CLASS: Record<UnlockTone, string> = {
   pending: 'cs-neutral',
 }
 
-const statusLabel = (
-  status: string,
-  text: (zh: string, en: string) => string,
-) => {
-  const mapped = STATUS_LABELS[status]
-  return mapped ? text(mapped.zh, mapped.en) : status
-}
-
 export const Unlock = () => {
   const text = useSurgeText()
+  const zh = useSurgeChinese()
   const { current } = useProfiles()
   const {
     unlockItems,
@@ -217,17 +201,16 @@ export const Unlock = () => {
           <div className="cs-unlock-grid">
             {visibleItems.map((item) => {
               const tone = unlockTone(item.status)
+              const name = unlockName(item.name, zh)
               const checking = loadingItems.includes(item.name)
               return (
                 <div key={item.name} className="cs-unlock-card">
                   <div className="cs-uc-top">
                     <div className="cs-uc-brand">
-                      <span className="cs-uc-mark">
-                        {initialsOf(item.name)}
-                      </span>
+                      <span className="cs-uc-mark">{initialsOf(name)}</span>
                       <div style={{ minWidth: 0 }}>
-                        <div className="cs-uc-name" title={item.name}>
-                          {item.name}
+                        <div className="cs-uc-name" title={name}>
+                          {name}
                         </div>
                         <div className="cs-uc-cat">
                           {item.check_time
@@ -237,7 +220,7 @@ export const Unlock = () => {
                       </div>
                     </div>
                     <span className="cs-region-code">
-                      {item.region || '--'}
+                      {item.region ? unlockRegion(item.region, zh) : '--'}
                     </span>
                   </div>
                   <div className="cs-uc-bottom">
@@ -246,7 +229,7 @@ export const Unlock = () => {
                     >
                       {checking
                         ? text('检测中...', 'Checking...')
-                        : statusLabel(item.status, text)}
+                        : unlockStatusLabel(item.status, zh)}
                     </span>
                     <button
                       type="button"

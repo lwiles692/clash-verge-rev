@@ -146,6 +146,12 @@ export const SKIN_UI_PRESETS: readonly SkinUiPreset[] = [
   'cool-slate',
 ]
 
+export const PRESET_LABEL_KEYS = {
+  classic: 'settings.components.verge.skin.builtinSkins.classic.name',
+  'warm-paper': 'settings.components.verge.skin.builtinSkins.warmPaper.name',
+  'cool-slate': 'settings.components.verge.skin.builtinSkins.coolSlate.name',
+} as const satisfies Record<SkinUiPreset, string>
+
 export const isSkinUiPreset = (value: unknown): value is SkinUiPreset =>
   SKIN_UI_PRESETS.includes(value as SkinUiPreset)
 

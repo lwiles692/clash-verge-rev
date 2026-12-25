@@ -181,7 +181,7 @@ export const Rules = () => {
             <option value="all">{text.ruleTypeAll}</option>
             {typeOptions.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {type === 'UNKNOWN' ? text.ruleTypeUnknown : type}
               </option>
             ))}
           </select>
@@ -301,7 +301,9 @@ export const Rules = () => {
                       </td>
                       <td>
                         <span className={tagClassForType(entry.typeLabel)}>
-                          {entry.typeLabel}
+                          {entry.typeLabel === 'UNKNOWN'
+                            ? text.ruleTypeUnknown
+                            : entry.typeLabel}
                         </span>
                       </td>
                       <th scope="row" title={payload}>

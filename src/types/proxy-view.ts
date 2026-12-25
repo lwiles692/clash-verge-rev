@@ -106,6 +106,14 @@ export const isChainActive = (
   chain: SavedChain,
 ) => group?.now === chain.name
 
+export const PRESET_PROXY_NAMES = [
+  'DIRECT',
+  'REJECT',
+  'REJECT-DROP',
+  'PASS',
+  'COMPATIBLE',
+]
+
 export const isIdleChain = (member: ResolvedProxyMember) =>
   member.kind === 'node' && member.node.type === 'Chain'
 

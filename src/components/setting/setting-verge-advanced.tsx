@@ -20,24 +20,18 @@ import { version } from '@root/package.json'
 
 import { BackupViewer } from './mods/backup-viewer'
 import { ConfigViewer } from './mods/config-viewer'
-import { HotkeyViewer } from './mods/hotkey-viewer'
-import { LayoutViewer } from './mods/layout-viewer'
 import { LiteModeViewer } from './mods/lite-mode-viewer'
 import { SettingItem, SettingList } from './mods/setting-comp'
-import { ThemeViewer } from './mods/theme-viewer'
 import { UpdateViewer, type UpdateViewerRef } from './mods/update-viewer'
 
 interface Props {
-  onError?: (err: Error) => void
+  hideDirectories?: boolean
 }
 
-const SettingVergeAdvanced = ({ onError: _ }: Props) => {
+const SettingVergeAdvanced = ({ hideDirectories }: Props) => {
   const { t } = useTranslation()
 
   const configRef = useRef<DialogRef>(null)
-  const hotkeyRef = useRef<DialogRef>(null)
-  const themeRef = useRef<DialogRef>(null)
-  const layoutRef = useRef<DialogRef>(null)
   const updateRef = useRef<UpdateViewerRef>(null)
   const backupRef = useRef<DialogRef>(null)
   const liteModeRef = useRef<DialogRef>(null)
@@ -78,10 +72,7 @@ const SettingVergeAdvanced = ({ onError: _ }: Props) => {
 
   return (
     <SettingList title={t('settings.components.verge.advanced.title')}>
-      <ThemeViewer ref={themeRef} />
       <ConfigViewer ref={configRef} />
-      <HotkeyViewer ref={hotkeyRef} />
-      <LayoutViewer ref={layoutRef} />
       <UpdateViewer ref={updateRef} />
       <BackupViewer ref={backupRef} />
       <LiteModeViewer ref={liteModeRef} />
@@ -104,17 +95,21 @@ const SettingVergeAdvanced = ({ onError: _ }: Props) => {
         label={t('settings.components.verge.advanced.fields.runtimeConfig')}
       />
 
-      <SettingItem
-        data-setting-target="settings.components.verge.advanced.fields.openConfDir"
-        onClick={openAppDir}
-        label={t('settings.components.verge.advanced.fields.openConfDir')}
-        extra={
-          <TooltipIcon
-            title={t('settings.components.verge.advanced.tooltips.openConfDir')}
-            sx={{ opacity: '0.7' }}
-          />
-        }
-      />
+      {!hideDirectories && (
+        <SettingItem
+          data-setting-target="settings.components.verge.advanced.fields.openConfDir"
+          onClick={openAppDir}
+          label={t('settings.components.verge.advanced.fields.openConfDir')}
+          extra={
+            <TooltipIcon
+              title={t(
+                'settings.components.verge.advanced.tooltips.openConfDir',
+              )}
+              sx={{ opacity: '0.7' }}
+            />
+          }
+        />
+      )}
 
       <SettingItem
         data-setting-target="settings.components.verge.advanced.fields.openCoreDir"
@@ -122,11 +117,13 @@ const SettingVergeAdvanced = ({ onError: _ }: Props) => {
         label={t('settings.components.verge.advanced.fields.openCoreDir')}
       />
 
-      <SettingItem
-        data-setting-target="settings.components.verge.advanced.fields.openLogsDir"
-        onClick={openLogsDir}
-        label={t('settings.components.verge.advanced.fields.openLogsDir')}
-      />
+      {!hideDirectories && (
+        <SettingItem
+          data-setting-target="settings.components.verge.advanced.fields.openLogsDir"
+          onClick={openLogsDir}
+          label={t('settings.components.verge.advanced.fields.openLogsDir')}
+        />
+      )}
 
       <SettingItem
         data-setting-target="settings.components.verge.advanced.fields.checkUpdates"

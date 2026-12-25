@@ -2,41 +2,34 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import { useGroupsDelays } from '@/hooks/use-group-delays'
-import { PRESET_PROXY_NAMES } from '@/hooks/use-proxy-delay-state'
 import { useProxySelection } from '@/hooks/use-proxy-selection'
 import { useVerge } from '@/hooks/use-verge'
 import { useAppRefreshers, useProxiesData } from '@/providers/app-data-context'
 import delayManager from '@/services/delay'
 import {
   createMemberResolver,
-  isIdleChain,
   isInteractableMember,
   type InteractableProxyMember,
   type ProxyViewV1,
   type ResolvedProxyMember,
 } from '@/types/proxy-view'
 
-import { projectSkinProxyGroups, type SkinProxyGroup } from './proxy-groups'
+import {
+  isTestableMember,
+  projectSkinProxyGroups,
+  selectableGroup,
+  type SkinProxyGroup,
+} from './proxy-groups'
 
 const DEFAULT_TIMEOUT = 10000
 const DEFAULT_LATENCY_URL = 'http://cp.cloudflare.com/generate_204'
-const SELECTABLE_GROUP_TYPES = ['Selector', 'URLTest', 'Fallback']
-const proxyTestKey = (groupName: string, memberIndex: number) =>
-  `${groupName}\0${memberIndex}`
+const proxyTestKey = (groupName: string, member: ResolvedProxyMember) =>
+  `${groupName}\0${member.kind}\0${member.kind === 'node' ? member.node.recordId : member.ref.name}`
 
 const findGroup = (view: ProxyViewV1, groupName: string) =>
   view.global?.name === groupName
     ? view.global
     : view.groups.find((group) => group.name === groupName)
-
-const testableMember = (
-  member: ResolvedProxyMember,
-): InteractableProxyMember | undefined => {
-  if (!isInteractableMember(member)) return undefined
-  if (isIdleChain(member)) return undefined
-  if (PRESET_PROXY_NAMES.includes(member.ref.name)) return undefined
-  return member
-}
 
 const adjustCount = (
   setter: (
@@ -57,6 +50,18 @@ const adjustCount = (
     }
     return next
   })
+}
+
+export function useSkinGroupDelays(
+  groups: SkinProxyGroup[],
+  includeUngrouped = false,
+) {
+  const names = useMemo(() => {
+    const names = groups.map(({ group }) => group.name)
+    if (includeUngrouped) names.push('')
+    return names
+  }, [groups, includeUngrouped])
+  return useGroupsDelays(names)
 }
 
 export const useSkinProxies = () => {
@@ -85,18 +90,9 @@ export const useSkinProxies = () => {
     [currentMode, proxyView],
   )
 
-  const groupNames = useMemo(
-    () => groups.map((entry) => entry.group.name),
-    [groups],
-  )
-  const delaysByGroup = useGroupsDelays(groupNames)
-
-  const testingNodes = useMemo(() => new Set(nodeTests.keys()), [nodeTests])
-  const testingGroups = useMemo(() => new Set(groupTests.keys()), [groupTests])
-
   const isNodeTesting = useCallback(
-    (groupName: string, memberIndex: number) =>
-      nodeTests.has(proxyTestKey(groupName, memberIndex)),
+    (groupName: string, member: ResolvedProxyMember) =>
+      nodeTests.has(proxyTestKey(groupName, member)),
     [nodeTests],
   )
   const isGroupTesting = useCallback(
@@ -105,11 +101,11 @@ export const useSkinProxies = () => {
   )
 
   const applyTestUrl = useCallback(
-    (groupName: string, testUrl?: string) => {
+    (groupName: string) => {
       const group = proxyView ? findGroup(proxyView, groupName) : undefined
       delayManager.setUrl(
         groupName,
-        testUrl?.trim() || group?.testUrl?.trim() || defaultLatencyUrl,
+        group?.testUrl?.trim() || defaultLatencyUrl,
       )
     },
     [defaultLatencyUrl, proxyView],
@@ -119,7 +115,7 @@ export const useSkinProxies = () => {
     (groupName: string, proxyName: string, fixed?: string) => {
       if (!proxyView) return
       const group = findGroup(proxyView, groupName)
-      if (!group || !SELECTABLE_GROUP_TYPES.includes(group.type)) return
+      if (!group || !selectableGroup(group.type)) return
       const resolve = createMemberResolver(proxyView)
       for (const memberRef of group.members) {
         const member = resolve(memberRef)
@@ -134,15 +130,10 @@ export const useSkinProxies = () => {
   )
 
   const testNodeDelay = useCallback(
-    async (groupName: string, memberIndex: number, testUrl?: string) => {
-      if (!proxyView) return
-      const group = findGroup(proxyView, groupName)
-      const memberRef = group?.members[memberIndex]
-      if (!group || !memberRef) return
-      const member = testableMember(createMemberResolver(proxyView)(memberRef))
-      if (!member) return
-      applyTestUrl(groupName, testUrl)
-      const key = proxyTestKey(groupName, memberIndex)
+    async (groupName: string, member: ResolvedProxyMember) => {
+      if (!isTestableMember(member)) return
+      applyTestUrl(groupName)
+      const key = proxyTestKey(groupName, member)
       adjustCount(setNodeTests, key, 1)
       try {
         await delayManager.checkDelay(member, groupName, timeout)
@@ -155,29 +146,12 @@ export const useSkinProxies = () => {
         adjustCount(setNodeTests, key, -1)
       }
     },
-    [applyTestUrl, proxyView, timeout],
+    [applyTestUrl, timeout],
   )
 
-  const testGroupDelay = useCallback(
-    async (
-      groupName: string,
-      nodeNames: readonly string[] = [],
-      testUrl?: string,
-    ) => {
-      if (!proxyView) return
-      const group = findGroup(proxyView, groupName)
-      if (!group) return
-      const resolve = createMemberResolver(proxyView)
-      const members = group.members
-        .map((memberRef) => resolve(memberRef))
-        .filter(isInteractableMember)
-        .filter(
-          (member) =>
-            !isIdleChain(member) &&
-            (nodeNames.length === 0 || nodeNames.includes(member.ref.name)),
-        )
-      if (members.length === 0) return
-      applyTestUrl(groupName, testUrl)
+  const testMembers = useCallback(
+    async (groupName: string, members: InteractableProxyMember[]) => {
+      applyTestUrl(groupName)
       adjustCount(setGroupTests, groupName, 1)
       try {
         await delayManager.checkListDelay(members, groupName, timeout)
@@ -188,23 +162,39 @@ export const useSkinProxies = () => {
         )
       } finally {
         adjustCount(setGroupTests, groupName, -1)
-        await refreshProxy().catch(console.error)
       }
     },
-    [applyTestUrl, proxyView, refreshProxy, timeout],
+    [applyTestUrl, timeout],
+  )
+
+  const testGroupDelay = useCallback(
+    async (groupName: string) => {
+      if (!proxyView) return
+      const group = findGroup(proxyView, groupName)
+      if (!group) return
+      const resolve = createMemberResolver(proxyView)
+      const members = group.members
+        .map((memberRef) => resolve(memberRef))
+        .filter(isTestableMember)
+      if (!members.length) return
+      await testMembers(groupName, members)
+      await refreshProxy().catch(console.error)
+    },
+    [testMembers, proxyView, refreshProxy],
   )
 
   return {
     groups,
+    proxyView,
+    timeout,
+    testMembers,
     currentMode,
     isPending,
     onChangeMode,
     selectNode,
     testNodeDelay,
     testGroupDelay,
-    delaysByGroup,
-    testingNodes,
-    testingGroups,
+    testing: nodeTests.size > 0 || groupTests.size > 0,
     isNodeTesting,
     isGroupTesting,
     refreshProxy,

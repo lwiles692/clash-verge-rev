@@ -18,6 +18,7 @@ import { showNotice } from '@/services/notice-service'
 import { getProfileSwitch, selectProfile } from '@/services/profiles'
 import { useQuery } from '@/services/query-client'
 import { formatBytes } from '@/skins/shared/format'
+import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
 import { SkinProfileActions } from '@/skins/shared/skin-profile-actions'
 import {
   importSkinProfile,
@@ -25,7 +26,7 @@ import {
 } from '@/skins/shared/use-profile-operations'
 import { isValidUrl } from '@/utils/network'
 
-import { useWpText } from './i18n'
+import { useWpIsZh, useWpText } from './i18n'
 import { EmptyState, Icon, Modal, PageHeader } from './primitives'
 
 const isYamlPath = (path: string) =>
@@ -60,6 +61,7 @@ const expiryText = (
 
 export const Profiles = () => {
   const text = useWpText()
+  const zh = useWpIsZh()
   const { profiles, current, mutateProfiles } = useProfiles()
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
@@ -582,7 +584,11 @@ export const Profiles = () => {
           }}
         >
           {chainLogs.Script?.map(
-            ([level, line]) => '[' + level + '] ' + line,
+            ([level, line]) =>
+              '[' +
+              (zh ? (LOG_LEVEL_ZH[level.toLowerCase()] ?? level) : level) +
+              '] ' +
+              line,
           ).join('\n') || t('shared.statuses.empty')}
         </pre>
       </Modal>

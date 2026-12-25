@@ -8,7 +8,7 @@ import {
   type ProxyViewV1,
 } from '@/types/proxy-view'
 
-const SELECTABLE_GROUP_TYPES = ['Selector', 'URLTest', 'Fallback']
+import { selectableGroup } from './proxy-groups'
 
 export interface SkinCurrentNode {
   name: string
@@ -38,7 +38,7 @@ export const resolveSkinCurrentNode = (
     }
     currentGroup =
       current.member.kind === 'group' &&
-      SELECTABLE_GROUP_TYPES.includes(current.member.group.type)
+      selectableGroup(current.member.group.type)
         ? current.member.group
         : undefined
   }
@@ -74,8 +74,7 @@ export function resolveSkinEntryNode(
   let entry: ProxyGroupView | undefined
   let highest = -1
   for (const group of [...view.groups, view.global]) {
-    if (!group || group.hidden || !SELECTABLE_GROUP_TYPES.includes(group.type))
-      continue
+    if (!group || group.hidden || !selectableGroup(group.type)) continue
     if (group.name === match) {
       entry = group
       break

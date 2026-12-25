@@ -1,6 +1,10 @@
 import type { ClashMode } from '@/hooks/clash-mode'
 import {
   createMemberResolver,
+  isIdleChain,
+  isInteractableMember,
+  type InteractableProxyMember,
+  PRESET_PROXY_NAMES,
   findCurrentGroupMember,
   type ProxyGroupView,
   type ProxyViewV1,
@@ -45,4 +49,34 @@ export const projectSkinProxyGroups = (
         member: resolve(member),
       })),
     }))
+}
+
+export type SkinNode = Extract<ResolvedProxyMember, { kind: 'node' }>
+
+export const selectableGroup = (type: string) =>
+  ['Selector', 'URLTest', 'Fallback'].includes(type)
+
+export const isTestableMember = (
+  member: ResolvedProxyMember,
+): member is InteractableProxyMember => {
+  return (
+    isInteractableMember(member) &&
+    !isIdleChain(member) &&
+    !PRESET_PROXY_NAMES.includes(member.ref.name)
+  )
+}
+
+export function skinNodes(view: ProxyViewV1 | undefined) {
+  const nodes = new Map<string, SkinNode>()
+  if (!view) return []
+  for (const node of Object.values(view.records)) {
+    const { recordId, name } = node
+    const member: SkinNode = {
+      kind: 'node',
+      node,
+      ref: { kind: 'node', name, recordId },
+    }
+    if (isTestableMember(member)) nodes.set(recordId, member)
+  }
+  return [...nodes.values()]
 }

@@ -1,0 +1,50 @@
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block)
+  :is(
+    .MuiTypography-root,
+    .MuiListItem-root,
+    .MuiListItemButton-root,
+    .MuiListItemText-root,
+    .MuiListItemText-primary,
+    .MuiFormControlLabel-label,
+    .MuiButton-root,
+    .MuiInputBase-root,
+    .MuiInputBase-input,
+    .MuiSelect-select
+  ),
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block)
+  .MuiListItemText-primary
+  .MuiBox-root {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--text-primary);
+}
+
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block)
+  .MuiListSubheader-root {
+  display: none;
+}
+
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block) .MuiTypography-h6 {
+  font-weight: 600;
+  line-height: 20px;
+  padding-block: 6px;
+}
+
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block)
+  :is(.MuiListItemText-secondary, .MuiFormHelperText-root) {
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-secondary);
+}
+
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block)
+  .MuiListItemButton-root {
+  padding-block: 5px;
+}
+
+:is(.cs-root .cs-embedded-settings, .wp-root .details-block)
+  .MuiListItemText-root {
+  margin-block: 2px;
+}
