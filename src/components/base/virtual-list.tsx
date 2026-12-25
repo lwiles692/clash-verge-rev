@@ -23,6 +23,7 @@ interface VirtualListProps {
   count: number
   estimateSize: number
   overscan?: number
+  fixedSize?: boolean
   getItemKey?: (index: number) => React.Key
   renderItem: (index: number) => ReactNode
   style?: CSSProperties
@@ -36,6 +37,7 @@ export const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
       count,
       estimateSize,
       overscan = 5,
+      fixedSize = false,
       getItemKey,
       renderItem,
       style,
@@ -75,7 +77,7 @@ export const VirtualList = forwardRef<VirtualListHandle, VirtualListProps>(
             <div
               key={vi.key}
               data-index={vi.index}
-              ref={virtualizer.measureElement}
+              ref={fixedSize ? undefined : virtualizer.measureElement}
               style={{
                 position: 'absolute',
                 top: 0,

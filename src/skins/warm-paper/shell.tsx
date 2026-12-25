@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router'
 
 import { useConnectionSummaryData } from '@/hooks/use-connection-data'
 import { useSystemState } from '@/hooks/use-system-state'
@@ -11,6 +11,7 @@ import type { SkinShellProps } from '@/skins/shared/types'
 
 import { useWpText } from './i18n'
 import { Icon, type WpIconName } from './primitives'
+
 const NARROW_QUERY = '(max-width: 980px)'
 
 const useNarrowWindow = () => {
@@ -32,7 +33,7 @@ interface NavEntry {
   path: string
   icon: WpIconName
   label: string
-  badge?: string
+  hasConnectionBadge?: boolean
 }
 
 const SHORTCUT_PATHS = [
@@ -45,6 +46,38 @@ const SHORTCUT_PATHS = [
   navigationItems.unlock.path,
 ]
 
+const ConnectionNavBadge = () => {
+  const pageVisible = useVisibility()
+  const {
+    response: { data: connectionSummary },
+  } = useConnectionSummaryData({ enabled: pageVisible })
+  const activeCount = connectionSummary.activeConnectionCount
+  return activeCount > 0 ? (
+    <span className="nav-badge">{activeCount}</span>
+  ) : null
+}
+
+const CoreStatusPill = () => {
+  const text = useWpText()
+  const { runningMode } = useSystemState()
+  const coreRunning = runningMode !== 'NotRunning'
+  const coreLabel = coreRunning ? text.coreRunning : text.coreStopped
+  return (
+    <NavLink
+      className="core-pill"
+      to={navigationItems.home.path}
+      aria-label={coreLabel}
+    >
+      <span
+        className={`dot ${coreRunning ? 'dot-green' : 'dot-gray'}`}
+        aria-hidden="true"
+      />
+      <span className="core-pill-text">{coreLabel}</span>
+      <span className="core-pill-sub">Mihomo</span>
+    </NavLink>
+  )
+}
+
 export const Shell = ({
   isDark,
   navCollapsed,
@@ -54,17 +87,25 @@ export const Shell = ({
 }: SkinShellProps) => {
   const text = useWpText()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { patchVerge } = useVerge()
-  const { runningMode } = useSystemState()
-  const pageVisible = useVisibility()
   const narrow = useNarrowWindow()
-  const {
-    response: { data: connectionSummary },
-  } = useConnectionSummaryData({ enabled: pageVisible })
+  const mainRef = useRef<HTMLElement>(null)
+  const scrollPositionsRef = useRef<Record<string, number>>({})
+  const prevPathRef = useRef(pathname)
+
+  useLayoutEffect(() => {
+    const main = mainRef.current
+    if (!main) return
+    const prevPath = prevPathRef.current
+    if (prevPath !== pathname) {
+      scrollPositionsRef.current[prevPath] = main.scrollTop
+      prevPathRef.current = pathname
+      main.scrollTop = scrollPositionsRef.current[pathname] ?? 0
+    }
+  }, [pathname])
 
   const rail = navCollapsed || narrow
-  const coreRunning = runningMode !== 'NotRunning'
-  const coreLabel = coreRunning ? text.coreRunning : text.coreStopped
 
   const toggleSidebar = () => {
     patchVerge({ collapse_navbar: !navCollapsed }).catch((error: unknown) => {
@@ -101,60 +142,62 @@ export const Shell = ({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [navigate])
 
-  const activeCount = connectionSummary.activeConnectionCount
-  const groups: Array<{ title: string; items: NavEntry[] }> = [
-    {
-      title: text.navGroupStatus,
-      items: [
-        {
-          path: navigationItems.home.path,
-          icon: 'grid',
-          label: text.navHome,
-        },
-        {
-          path: navigationItems.proxies.path,
-          icon: 'route',
-          label: text.navProxies,
-        },
-        {
-          path: navigationItems.profiles.path,
-          icon: 'layers',
-          label: text.navProfiles,
-        },
-      ],
-    },
-    {
-      title: text.navGroupDiagnostics,
-      items: [
-        {
-          path: navigationItems.connections.path,
-          icon: 'activity',
-          label: text.navConnections,
-          badge: activeCount > 0 ? String(activeCount) : undefined,
-        },
-        {
-          path: navigationItems.rules.path,
-          icon: 'branch',
-          label: text.navRules,
-        },
-        {
-          path: navigationItems.logs.path,
-          icon: 'terminal',
-          label: text.navLogs,
-        },
-      ],
-    },
-    {
-      title: text.navGroupTools,
-      items: [
-        {
-          path: navigationItems.unlock.path,
-          icon: 'shield',
-          label: text.navUnlock,
-        },
-      ],
-    },
-  ]
+  const groups = useMemo<Array<{ title: string; items: NavEntry[] }>>(
+    () => [
+      {
+        title: text.navGroupStatus,
+        items: [
+          {
+            path: navigationItems.home.path,
+            icon: 'grid',
+            label: text.navHome,
+          },
+          {
+            path: navigationItems.proxies.path,
+            icon: 'route',
+            label: text.navProxies,
+          },
+          {
+            path: navigationItems.profiles.path,
+            icon: 'layers',
+            label: text.navProfiles,
+          },
+        ],
+      },
+      {
+        title: text.navGroupDiagnostics,
+        items: [
+          {
+            path: navigationItems.connections.path,
+            icon: 'activity',
+            label: text.navConnections,
+            hasConnectionBadge: true,
+          },
+          {
+            path: navigationItems.rules.path,
+            icon: 'branch',
+            label: text.navRules,
+          },
+          {
+            path: navigationItems.logs.path,
+            icon: 'terminal',
+            label: text.navLogs,
+          },
+        ],
+      },
+      {
+        title: text.navGroupTools,
+        items: [
+          {
+            path: navigationItems.unlock.path,
+            icon: 'shield',
+            label: text.navUnlock,
+          },
+        ],
+      },
+    ],
+    [text],
+  )
 
   return (
     <div
@@ -227,27 +270,14 @@ export const Shell = ({
                   >
                     <Icon name={item.icon} />
                     <span className="nav-label">{item.label}</span>
-                    {item.badge ? (
-                      <span className="nav-badge">{item.badge}</span>
-                    ) : null}
+                    {item.hasConnectionBadge ? <ConnectionNavBadge /> : null}
                   </NavLink>
                 ))}
               </div>
             ))}
           </nav>
           <footer className="sidebar-footer">
-            <NavLink
-              className="core-pill"
-              to={navigationItems.home.path}
-              aria-label={coreLabel}
-            >
-              <span
-                className={`dot ${coreRunning ? 'dot-green' : 'dot-gray'}`}
-                aria-hidden="true"
-              />
-              <span className="core-pill-text">{coreLabel}</span>
-              <span className="core-pill-sub">Mihomo</span>
-            </NavLink>
+            <CoreStatusPill />
             <NavLink
               to={navigationItems.settings.path}
               className={({ isActive }) =>
@@ -261,7 +291,9 @@ export const Shell = ({
             </NavLink>
           </footer>
         </aside>
-        <main className="main">{children}</main>
+        <main className="main" ref={mainRef}>
+          {children}
+        </main>
       </div>
     </div>
   )

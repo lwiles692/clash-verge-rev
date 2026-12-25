@@ -1,3 +1,8 @@
+import {
+  resolveActiveSkin,
+  resolveSkinUiPreset,
+} from '@/features/skin/theme-resolver'
+
 import { getVergeConfig } from './cmds'
 import {
   getCachedLanguage,
@@ -78,7 +83,10 @@ const preloadSkins = async () => {
 }
 
 export const preloadAppData = async () => {
-  const [config] = await Promise.all([preloadConfig(), preloadSkins()])
+  const [config, skins] = await Promise.all([preloadConfig(), preloadSkins()])
+  const activePreset = resolveSkinUiPreset(
+    resolveActiveSkin(skins ?? [], config?.active_skin),
+  )
   const initialLanguage =
     resolveSupportedLanguage(config?.language ?? undefined) ??
     getCachedLanguage() ??
@@ -87,5 +95,5 @@ export const preloadAppData = async () => {
     )
   await initializeLanguage(initialLanguage)
   const initialThemeMode = resolveThemeMode(config)
-  return { initialThemeMode }
+  return { initialThemeMode, activePreset }
 }

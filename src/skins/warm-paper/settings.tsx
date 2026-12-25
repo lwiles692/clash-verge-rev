@@ -13,7 +13,6 @@ import { SkinCenterDialog } from '@/components/skin/skin-center-dialog'
 import { useClash, useClashInfo } from '@/hooks/use-clash'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useDisplayedMixedPort } from '@/hooks/use-displayed-mixed-port'
-import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
 import { saveProxyPorts, type ProxyPortSettings } from '@/services/cmds'
@@ -21,6 +20,7 @@ import { languageOptions } from '@/services/i18n'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { ServiceViewer } from '@/skins/shared/service-viewer'
+import { useOptimisticSystemProxy } from '@/skins/shared/use-optimistic-system-proxy'
 
 import { useWpText } from './i18n'
 import { Icon, Modal, PageHeader } from './primitives'
@@ -106,8 +106,8 @@ export const Settings = () => {
   const { clash, patchClash } = useClash()
   const { clashInfo } = useClashInfo()
   const { runState, isTunModeAvailable } = useSystemState()
-  const { indicator: systemProxyEnabled, toggleSystemProxy } =
-    useSystemProxyState()
+  const { enabled: systemProxyEnabled, toggleSystemProxy } =
+    useOptimisticSystemProxy()
   const displayedMixedPort = useDisplayedMixedPort()
   const [clashLog, setClashLog] = useClashLog()
 

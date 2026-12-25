@@ -195,6 +195,7 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  contain: strict;
   opacity: var(--ambient-opacity);
   background:
     radial-gradient(
@@ -256,9 +257,8 @@
   min-inline-size: 0;
   min-block-size: 0;
   background: var(--sidebar-bg);
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
   border-inline-end: 1px solid var(--sidebar-border);
+  contain: layout style;
 }
 
 .wp-root .window-strip {
@@ -706,7 +706,7 @@
 }
 
 .wp-root .btn-primary:hover {
-  filter: brightness(0.94);
+  opacity: 0.92;
 }
 
 .wp-root .btn-danger-outline {
@@ -727,7 +727,7 @@
 }
 
 .wp-root .btn-danger:hover {
-  filter: brightness(0.92);
+  opacity: 0.92;
 }
 
 .wp-root .btn-ghost {
@@ -2204,7 +2204,7 @@
 
 .wp-root .node-card {
   position: relative;
-  min-block-size: 78px;
+  block-size: 78px;
   padding: 11px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
@@ -2215,10 +2215,10 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
+  contain: layout style;
   transition:
-    border-color 140ms ease,
-    background 140ms ease,
-    box-shadow 140ms ease;
+    border-color 90ms ease,
+    background-color 90ms ease;
 }
 
 .wp-root .node-card:hover {
@@ -3239,7 +3239,6 @@
   background: var(--card);
 }
 
-.wp-root :focus-visible:not(dialog, .node-select, .monaco-editor *),
-.wp-root .node-card:has(.node-select:focus-visible) {
+.wp-root :focus-visible:not(dialog, .monaco-editor *) {
   box-shadow: 0 0 0 3px var(--focus-halo);
 }

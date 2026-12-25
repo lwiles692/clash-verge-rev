@@ -200,32 +200,42 @@ export const useCustomTheme = () => {
 
     const rootEle = document.documentElement
     if (rootEle) {
-      rootEle.setAttribute('data-skin', resolvedSkin.skinId)
-      rootEle.setAttribute('data-skin-preset', resolvedSkin.uiPreset)
-      rootEle.setAttribute('data-theme-mode', resolvedSkin.mode)
-      for (const [name, value] of Object.entries(resolvedSkin.cssVariables)) {
-        rootEle.style.setProperty(name, value)
+      const setAttr = (name: string, value: string) => {
+        if (rootEle.getAttribute(name) !== value) {
+          rootEle.setAttribute(name, value)
+        }
       }
-      rootEle.style.setProperty('--primary-main', muiTheme.palette.primary.main)
-      rootEle.style.setProperty(
+      const setVar = (name: string, value: string) => {
+        if (rootEle.style.getPropertyValue(name) !== value) {
+          rootEle.style.setProperty(name, value)
+        }
+      }
+      setAttr('data-skin', resolvedSkin.skinId)
+      setAttr('data-skin-preset', resolvedSkin.uiPreset)
+      setAttr('data-theme-mode', resolvedSkin.mode)
+      for (const [name, value] of Object.entries(resolvedSkin.cssVariables)) {
+        setVar(name, value)
+      }
+      setVar('--primary-main', muiTheme.palette.primary.main)
+      setVar(
         '--background-color-alpha',
         alpha(muiTheme.palette.primary.main, 0.1),
       )
-      rootEle.style.setProperty(
+      setVar(
         '--user-background-image',
         hasUserBackground ? `url('${userBackgroundImage}')` : 'none',
       )
-      rootEle.style.setProperty(
+      setVar(
         '--background-blend-mode',
         setting.background_blend_mode || 'normal',
       )
-      rootEle.style.setProperty(
+      setVar(
         '--background-opacity',
         setting.background_opacity !== undefined
           ? String(setting.background_opacity)
           : '1',
       )
-      rootEle.setAttribute('data-css-injection-root', 'true')
+      setAttr('data-css-injection-root', 'true')
     }
 
     const classicPaperBorderStyles =
@@ -293,9 +303,13 @@ ${classicResetStyles}
       if (!element) {
         element = document.createElement('style')
         element.id = id
+        element.textContent = css
+        document.head.appendChild(element)
+        return
       }
-      element.textContent = css
-      document.head.appendChild(element)
+      if (element.textContent !== css) {
+        element.textContent = css
+      }
     }
     setStyle('verge-skin-css', resolvedSkin.skinCss)
     setStyle('verge-theme-user-css', resolvedSkin.userCss)

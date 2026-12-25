@@ -1,10 +1,17 @@
-import { Fragment, useMemo, useState } from 'react'
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useState,
+} from 'react'
 import { closeAllConnections, closeConnection } from 'tauri-plugin-mihomo-api'
 
 import { VirtualList } from '@/components/base'
 import type { ConnectionRuleTarget } from '@/components/connection/use-connection-rule'
 import { useConnectionData } from '@/hooks/use-connection-data'
-import { useVisibility } from '@/hooks/use-visibility'
+import { useTrafficData } from '@/hooks/use-traffic-data'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import {
@@ -17,10 +24,11 @@ import {
   formatSpeed,
 } from '@/skins/shared/format'
 import {
-  SkinConnectionRuleButton,
   SkinConnectionRule,
+  SkinConnectionRuleButton,
 } from '@/skins/shared/skin-connection-rule'
-import { useSkinTelemetry } from '@/skins/shared/use-skin-telemetry'
+import { useSecondClock } from '@/skins/shared/use-second-clock'
+import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
 
 import { CsIcon } from './icons'
 import {
@@ -29,13 +37,51 @@ import {
   formatDuration,
   reverseChains,
   routeChainLabel,
+  useSurgeChinese,
   useSurgeText,
 } from './text'
-import { CsModal } from './ui'
-import { ModeSegmented, SearchInput, SurgeTopbar, TopbarToggles } from './ui'
+import {
+  CsModal,
+  ModeSegmented,
+  SearchInput,
+  SurgeTopbar,
+  TopbarToggles,
+} from './ui'
 
 type ConnectionTab = 'active' | 'closed'
 type ProtoFilter = 'all' | 'tcp' | 'udp'
+
+const CsElapsedDuration = memo(
+  ({ start, active }: { start: string; active: boolean }) => {
+    const pageVisible = useSkinPageVisible()
+    const now = useSecondClock(active && pageVisible)
+    return <>{active ? formatDuration(start, now) : '--'}</>
+  },
+)
+
+const ConnectionsTopbar = memo(({ activeCount }: { activeCount: number }) => {
+  const text = useSurgeText()
+  const pageVisible = useSkinPageVisible()
+  const { response } = useTrafficData({ enabled: pageVisible })
+  const down = pageVisible ? (response.data?.down ?? 0) : 0
+  const up = pageVisible ? (response.data?.up ?? 0) : 0
+
+  return (
+    <SurgeTopbar
+      title={text('活跃连接', 'Connections')}
+      meta={text(
+        `${activeCount} 条活跃 · ↓ ${formatSpeed(down)} ↑ ${formatSpeed(up)}`,
+        `${activeCount} active · ↓ ${formatSpeed(down)} ↑ ${formatSpeed(up)}`,
+      )}
+      live
+      monospace
+    >
+      <ModeSegmented />
+      <span className="cs-topbar-divider" />
+      <TopbarToggles />
+    </SurgeTopbar>
+  )
+})
 
 const ProtoFilterButtons = ({
   value,
@@ -66,128 +112,134 @@ const ProtoFilterButtons = ({
   )
 }
 
-const ConnectionRow = ({
-  connection,
-  closed,
-  selected,
-  onSelect,
-  onClose,
-}: {
-  connection: IConnectionsItem
-  closed: boolean
-  selected: boolean
-  onSelect: () => void
-  onClose: () => void
-}) => {
-  const text = useSurgeText()
-  const outbound = classifyConnectionOutbound(connection.chains)
-  const chains = connection.chains ?? []
-  const ordered = reverseChains(chains)
-  const exitNode = chains[0]
-  const region = extractRegionCode(exitNode ?? '')
-  const host = connectionTarget(connection)
-  const rate = (connection.curDownload ?? 0) + (connection.curUpload ?? 0)
-  const total = (connection.upload ?? 0) + (connection.download ?? 0)
-  const network = (connection.metadata.network || 'tcp').toUpperCase()
+const ConnectionRow = memo(
+  ({
+    connection,
+    closed,
+    selected,
+    closeTitle,
+    onSelect,
+    onClose,
+  }: {
+    connection: IConnectionsItem
+    closed: boolean
+    selected: boolean
+    closeTitle: string
+    onSelect: (id: string) => void
+    onClose: (id: string) => void
+  }) => {
+    const outbound = classifyConnectionOutbound(connection.chains)
+    const chains = connection.chains ?? []
+    const ordered = reverseChains(chains)
+    const exitNode = chains[0]
+    const region = extractRegionCode(exitNode ?? '')
+    const host = connectionTarget(connection)
+    const rate = (connection.curDownload ?? 0) + (connection.curUpload ?? 0)
+    const total = (connection.upload ?? 0) + (connection.download ?? 0)
+    const network = (connection.metadata.network || 'tcp').toUpperCase()
 
-  return (
-    <div className={`cs-vrow cs-conn-cols${selected ? ' cs-selected' : ''}`}>
-      <button
-        type="button"
-        className="cs-row-select cs-mono"
-        onClick={onSelect}
-      >
-        <span className="cs-host-wrap">
-          <span className="cs-proto-tag">{network}</span>
+    return (
+      <div className={`cs-vrow cs-conn-cols${selected ? ' cs-selected' : ''}`}>
+        <button
+          type="button"
+          className="cs-row-select cs-mono"
+          onClick={() => onSelect(connection.id)}
+        >
+          <span className="cs-host-wrap">
+            <span className="cs-proto-tag">{network}</span>
+            <span
+              title={host}
+              style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
+            >
+              {host}
+            </span>
+          </span>
+        </button>
+        <span style={{ color: 'var(--text-secondary)' }}>
+          {connection.metadata.process || '--'}
+        </span>
+        <span className="cs-rule-text">{connection.rule || '--'}</span>
+        <span>
           <span
-            title={host}
-            style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
+            className={`cs-route-pill${outbound === 'direct' ? ' cs-direct' : outbound === 'reject' ? ' cs-reject' : ''}`}
           >
-            {host}
+            {outbound === 'direct'
+              ? 'DIRECT'
+              : outbound === 'reject'
+                ? 'REJECT'
+                : ordered.map((chain, index) => (
+                    <Fragment key={chain}>
+                      {index > 0 ? (
+                        <span className="cs-route-sep">→</span>
+                      ) : null}
+                      {index === ordered.length - 1 && region ? (
+                        <span className="cs-region-code">{region}</span>
+                      ) : null}
+                      {chain}
+                    </Fragment>
+                  ))}
+            {chains.length === 0 ? 'DIRECT' : null}
           </span>
         </span>
-      </button>
-      <span style={{ color: 'var(--text-secondary)' }}>
-        {connection.metadata.process || '--'}
-      </span>
-      <span className="cs-rule-text">{connection.rule || '--'}</span>
-      <span>
         <span
-          className={`cs-route-pill${outbound === 'direct' ? ' cs-direct' : outbound === 'reject' ? ' cs-reject' : ''}`}
+          className="cs-mono cs-align-right"
+          style={{
+            color:
+              closed || rate <= 0
+                ? 'var(--text-tertiary)'
+                : outbound === 'direct'
+                  ? 'var(--green)'
+                  : 'var(--accent)',
+          }}
         >
-          {outbound === 'direct'
-            ? 'DIRECT'
-            : outbound === 'reject'
-              ? 'REJECT'
-              : ordered.map((chain, index) => (
-                  <Fragment key={chain}>
-                    {index > 0 ? <span className="cs-route-sep">→</span> : null}
-                    {index === ordered.length - 1 && region ? (
-                      <span className="cs-region-code">{region}</span>
-                    ) : null}
-                    {chain}
-                  </Fragment>
-                ))}
-          {chains.length === 0 ? 'DIRECT' : null}
+          {closed ? '--' : formatSpeed(rate)}
         </span>
-      </span>
-      <span
-        className="cs-mono cs-align-right"
-        style={{
-          color:
-            closed || rate <= 0
-              ? 'var(--text-tertiary)'
-              : outbound === 'direct'
-                ? 'var(--green)'
-                : 'var(--accent)',
-        }}
-      >
-        {closed ? '--' : formatSpeed(rate)}
-      </span>
-      <span
-        className="cs-mono cs-align-right"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        {formatBytes(total)}
-      </span>
-      <span
-        className="cs-mono cs-align-right"
-        style={{ color: 'var(--text-tertiary)' }}
-      >
-        {closed ? '--' : formatDuration(connection.start)}
-      </span>
-      <span className="cs-align-right">
-        {closed ? null : (
-          <button
-            type="button"
-            className="cs-row-close"
-            title={text('断开连接', 'Close connection')}
-            onClick={(event) => {
-              event.stopPropagation()
-              onClose()
-            }}
-          >
-            ×
-          </button>
-        )}
-      </span>
-    </div>
-  )
-}
+        <span
+          className="cs-mono cs-align-right"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {formatBytes(total)}
+        </span>
+        <span
+          className="cs-mono cs-align-right"
+          style={{ color: 'var(--text-tertiary)' }}
+        >
+          <CsElapsedDuration start={connection.start} active={!closed} />
+        </span>
+        <span className="cs-align-right">
+          {closed ? null : (
+            <button
+              type="button"
+              className="cs-row-close"
+              title={closeTitle}
+              onClick={(event) => {
+                event.stopPropagation()
+                onClose(connection.id)
+              }}
+            >
+              ×
+            </button>
+          )}
+        </span>
+      </div>
+    )
+  },
+)
 
 export const Connections = () => {
   const [ruleTarget, setRuleTarget] = useState<ConnectionRuleTarget | null>(
     null,
   )
   const text = useSurgeText()
-  const pageVisible = useVisibility()
+  const zh = useSurgeChinese()
+  const pageVisible = useSkinPageVisible()
   const [tab, setTab] = useState<ConnectionTab>('active')
   const [proto, setProto] = useState<ProtoFilter>('all')
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [paused, setPaused] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const { traffic } = useSkinTelemetry()
   const {
     response: { data: connections },
     clearClosedConnections,
@@ -199,43 +251,51 @@ export const Connections = () => {
 
   const rows = useMemo(() => {
     const source = isClosedTab ? closedConnections : activeConnections
-    const normalized = query.trim().toLowerCase()
+    const normalized = deferredQuery.trim().toLowerCase()
+    if (proto === 'all' && !normalized) return source
     return source.filter((connection) => {
       if (proto !== 'all') {
         const network = (connection.metadata.network || '').toLowerCase()
         if (network !== proto) return false
       }
       if (!normalized) return true
-      const haystack = [
-        connectionHost(connection),
-        connection.metadata.process ?? '',
-        connection.rule,
-        connection.rulePayload,
-        routeChainLabel(connection.chains ?? []),
-      ]
-        .join(' ')
+      if (connectionHost(connection).toLowerCase().includes(normalized))
+        return true
+      if (
+        (connection.metadata.process ?? '').toLowerCase().includes(normalized)
+      )
+        return true
+      if ((connection.rule ?? '').toLowerCase().includes(normalized))
+        return true
+      if ((connection.rulePayload ?? '').toLowerCase().includes(normalized))
+        return true
+      return routeChainLabel(connection.chains ?? [])
         .toLowerCase()
-      return haystack.includes(normalized)
+        .includes(normalized)
     })
-  }, [activeConnections, closedConnections, isClosedTab, proto, query])
+  }, [activeConnections, closedConnections, deferredQuery, isClosedTab, proto])
 
-  const selected = selectedId
-    ? rows.find((connection) => connection.id === selectedId)
-    : undefined
+  const selected = useMemo(
+    () =>
+      selectedId
+        ? rows.find((connection) => connection.id === selectedId)
+        : undefined,
+    [rows, selectedId],
+  )
 
   const switchTab = (next: ConnectionTab) => {
     setTab(next)
     setSelectedId(null)
   }
 
-  const onCloseOne = (id: string) => {
+  const onCloseOne = useCallback((id: string) => {
     void mutate(() => closeConnection(id), {
       id: `close-connection:${id}`,
       errorNotice: false,
     }).catch((error: unknown) => {
       showNotice.error(error)
     })
-  }
+  }, [])
 
   const onCloseAll = () => {
     void mutate(() => closeAllConnections(), {
@@ -246,6 +306,7 @@ export const Connections = () => {
     })
   }
 
+  const closeTitle = zh ? '断开连接' : 'Close connection'
   const selectedChains = selected?.chains ?? []
   const selectedSource = selected
     ? `${selected.metadata.sourceIP}:${selected.metadata.sourcePort} → ${connectionTarget(selected)}`
@@ -253,27 +314,11 @@ export const Connections = () => {
   const selectedDestination = selected
     ? `${selected.metadata.destinationIP || connectionHost(selected) || '--'}:${selected.metadata.destinationPort || '--'}`
     : '--'
-  const selectedTiming = selected
-    ? isClosedTab
-      ? `${formatClockTime(selected.start)} · --`
-      : `${formatClockTime(selected.start)} · ${formatDuration(selected.start)}`
-    : '--'
+  const selectedClock = selected ? formatClockTime(selected.start) : '--'
 
   return (
     <>
-      <SurgeTopbar
-        title={text('活跃连接', 'Connections')}
-        meta={text(
-          `${activeConnections.length} 条活跃 · ↓ ${formatSpeed(traffic.down)} ↑ ${formatSpeed(traffic.up)}`,
-          `${activeConnections.length} active · ↓ ${formatSpeed(traffic.down)} ↑ ${formatSpeed(traffic.up)}`,
-        )}
-        live
-        monospace
-      >
-        <ModeSegmented />
-        <span className="cs-topbar-divider" />
-        <TopbarToggles />
-      </SurgeTopbar>
+      <ConnectionsTopbar activeCount={activeConnections.length} />
 
       <div className="cs-workspace cs-workspace--flush">
         <div className="cs-toolbar-inline">
@@ -352,16 +397,21 @@ export const Connections = () => {
             <VirtualList
               count={rows.length}
               estimateSize={34}
+              fixedSize
               getItemKey={(index) => rows[index].id}
-              renderItem={(index) => (
-                <ConnectionRow
-                  connection={rows[index]}
-                  closed={isClosedTab}
-                  selected={selected?.id === rows[index].id}
-                  onSelect={() => setSelectedId(rows[index].id)}
-                  onClose={() => onCloseOne(rows[index].id)}
-                />
-              )}
+              renderItem={(index) => {
+                const row = rows[index]
+                return (
+                  <ConnectionRow
+                    connection={row}
+                    closed={isClosedTab}
+                    selected={selected?.id === row.id}
+                    closeTitle={closeTitle}
+                    onSelect={setSelectedId}
+                    onClose={onCloseOne}
+                  />
+                )
+              }}
               style={{ flex: 1, minHeight: 0 }}
             />
           ) : (
@@ -415,7 +465,13 @@ export const Connections = () => {
                   <span className="cs-insp-label">
                     {text('开始时间 · 持续时长', 'Started · duration')}
                   </span>
-                  <span className="cs-insp-val">{selectedTiming}</span>
+                  <span className="cs-insp-val">
+                    {selectedClock} ·{' '}
+                    <CsElapsedDuration
+                      start={selected.start}
+                      active={!isClosedTab}
+                    />
+                  </span>
                 </div>
                 <div className="cs-insp-item">
                   <span className="cs-insp-label">

@@ -24,7 +24,6 @@ import { useClash } from '@/hooks/use-clash'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useDisplayedMixedPort } from '@/hooks/use-displayed-mixed-port'
 import { useSkins } from '@/hooks/use-skins'
-import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
 import { openAppDir, openLogsDir, restartCore } from '@/services/cmds'
@@ -33,6 +32,7 @@ import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
 import { ServiceViewer } from '@/skins/shared/service-viewer'
+import { useOptimisticSystemProxy } from '@/skins/shared/use-optimistic-system-proxy'
 import { openExternalUrl } from '@/utils/open-external-url'
 import { version } from '@root/package.json'
 
@@ -98,8 +98,8 @@ const SystemSettingsCard = () => {
   const [serviceOpen, setServiceOpen] = useState(false)
   const text = useSurgeText()
   const { verge, patchVerge } = useVerge()
-  const { indicator: systemProxyEnabled, toggleSystemProxy } =
-    useSystemProxyState()
+  const { enabled: systemProxyEnabled, toggleSystemProxy } =
+    useOptimisticSystemProxy()
   const { isServiceMode, runningMode, isTunModeAvailable, runState } =
     useSystemState()
   const tunEnabled = verge?.enable_tun_mode ?? false

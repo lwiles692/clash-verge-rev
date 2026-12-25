@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 
+import type { UnlockItem } from '@/services/cmds'
 import {
   unlockName,
   unlockRegion,
@@ -53,6 +54,91 @@ const TONE_DOT: Record<UnlockTone, string> = {
   pending: 'dot-gray',
 }
 
+const ServiceCard = memo(
+  ({
+    item,
+    zh,
+    checking,
+    isCheckingAll,
+    text,
+    onRecheck,
+  }: {
+    item: UnlockItem
+    zh: boolean
+    checking: boolean
+    isCheckingAll: boolean
+    text: ReturnType<typeof useWpText>
+    onRecheck: (name: string) => void
+  }) => {
+    const tone = classifyStatus(item.status)
+    const label =
+      tone === 'ok'
+        ? text.unlockStatusOk
+        : tone === 'warn'
+          ? text.unlockStatusWarn
+          : tone === 'error'
+            ? text.unlockStatusBadgeRed
+            : text.unlockStatusPending
+    const desc =
+      tone === 'ok'
+        ? text.unlockReachable
+        : tone === 'pending'
+          ? text.unlockNotChecked
+          : !zh && !/\p{Script=Han}/u.test(item.status)
+            ? item.status
+            : unlockStatusLabel(item.status, zh)
+
+    return (
+      <article className="service-card">
+        <div className="service-head">
+          <div className="service-name-wrap">
+            <div className="service-icon">
+              <Icon name={serviceIcon(item.name)} />
+            </div>
+            <div>
+              <h2 className="service-title">{unlockName(item.name, zh)}</h2>
+              <div className="service-cat">
+                {item.region
+                  ? `${text.unlockRegion} ${unlockRegion(item.region, zh)}`
+                  : text.unlockNoRegion}
+              </div>
+            </div>
+          </div>
+          <span className={TONE_BADGE[tone]}>
+            <span className={`dot ${TONE_DOT[tone]}`} />
+            {label}
+          </span>
+        </div>
+        <p className="service-desc">{desc}</p>
+        <div className="service-foot">
+          <span className="foot-note">
+            {item.check_time
+              ? `${text.unlockCheckTime} ${item.check_time}`
+              : '--'}
+          </span>
+          <div className="service-foot-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={checking || isCheckingAll}
+              onClick={() => onRecheck(item.name)}
+            >
+              {checking ? (
+                <>
+                  <span className="spinner-inline" />
+                  {text.testing}
+                </>
+              ) : (
+                text.unlockRecheck
+              )}
+            </button>
+          </div>
+        </div>
+      </article>
+    )
+  },
+)
+
 export const Unlock = () => {
   const text = useWpText()
   const zh = useWpIsZh()
@@ -64,6 +150,13 @@ export const Unlock = () => {
     checkSingleMedia,
   } = useSkinUnlock()
   const [filter, setFilter] = useState<'all' | 'abnormal'>('all')
+  const loadingSet = useMemo(() => new Set(loadingItems), [loadingItems])
+  const handleRecheck = useCallback(
+    (name: string) => {
+      void checkSingleMedia(name)
+    },
+    [checkSingleMedia],
+  )
 
   const counts = useMemo(() => {
     const result = { ok: 0, warn: 0, error: 0, pending: 0 }
@@ -93,20 +186,6 @@ export const Unlock = () => {
       return tone === 'warn' || tone === 'error'
     })
   }, [filter, unlockItems])
-
-  const toneLabel = (tone: UnlockTone) => {
-    if (tone === 'ok') return text.unlockStatusOk
-    if (tone === 'warn') return text.unlockStatusWarn
-    if (tone === 'error') return text.unlockStatusBadgeRed
-    return text.unlockStatusPending
-  }
-
-  const toneDescription = (tone: UnlockTone, status: string) => {
-    if (tone === 'ok') return text.unlockReachable
-    if (tone === 'pending') return text.unlockNotChecked
-    if (!zh && !/\p{Script=Han}/u.test(status)) return status
-    return unlockStatusLabel(status, zh)
-  }
 
   const checkedCount = unlockItems.length - loadingItems.length
   const progressPercent =
@@ -270,62 +349,17 @@ export const Unlock = () => {
         </div>
       ) : (
         <div className="service-grid">
-          {visibleItems.map((item) => {
-            const tone = classifyStatus(item.status)
-            const checking = loadingItems.includes(item.name)
-            return (
-              <article className="service-card" key={item.name}>
-                <div className="service-head">
-                  <div className="service-name-wrap">
-                    <div className="service-icon">
-                      <Icon name={serviceIcon(item.name)} />
-                    </div>
-                    <div>
-                      <h2 className="service-title">
-                        {unlockName(item.name, zh)}
-                      </h2>
-                      <div className="service-cat">
-                        {item.region
-                          ? `${text.unlockRegion} ${unlockRegion(item.region, zh)}`
-                          : text.unlockNoRegion}
-                      </div>
-                    </div>
-                  </div>
-                  <span className={TONE_BADGE[tone]}>
-                    <span className={`dot ${TONE_DOT[tone]}`} />
-                    {toneLabel(tone)}
-                  </span>
-                </div>
-                <p className="service-desc">
-                  {toneDescription(tone, item.status)}
-                </p>
-                <div className="service-foot">
-                  <span className="foot-note">
-                    {item.check_time
-                      ? `${text.unlockCheckTime} ${item.check_time}`
-                      : '--'}
-                  </span>
-                  <div className="service-foot-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={checking || isCheckingAll}
-                      onClick={() => void checkSingleMedia(item.name)}
-                    >
-                      {checking ? (
-                        <>
-                          <span className="spinner-inline" />
-                          {text.testing}
-                        </>
-                      ) : (
-                        text.unlockRecheck
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+          {visibleItems.map((item) => (
+            <ServiceCard
+              key={item.name}
+              item={item}
+              zh={zh}
+              checking={loadingSet.has(item.name)}
+              isCheckingAll={isCheckingAll}
+              text={text}
+              onRecheck={handleRecheck}
+            />
+          ))}
         </div>
       )}
     </div>

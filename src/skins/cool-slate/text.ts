@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Rule } from 'tauri-plugin-mihomo-api'
 
+import { parseTimestampMs } from '@/skins/shared/connection-summary'
 import { formatSpeed } from '@/skins/shared/format'
 import { isValidUrl } from '@/utils/network'
 
@@ -45,10 +46,13 @@ export const formatRelativeSeconds = (
   return zh ? `${days} 天前` : `${days}d ago`
 }
 
-export const formatDuration = (startIso: string): string => {
-  const started = Date.parse(startIso)
-  if (Number.isNaN(started)) return '--'
-  const totalSeconds = Math.max(0, Math.floor((Date.now() - started) / 1000))
+export const formatDuration = (
+  startIso: string,
+  now: number = Date.now(),
+): string => {
+  const started = parseTimestampMs(startIso)
+  if (!started) return '--'
+  const totalSeconds = Math.max(0, Math.floor((now - started) / 1000))
   const pad = (value: number) => String(value).padStart(2, '0')
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)

@@ -1,8 +1,15 @@
 import { Paper, ThemeProvider } from '@mui/material'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import { Suspense, useCallback, useEffect, useMemo } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import {
+  Activity,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 
 import { BaseErrorBoundary } from '@/components/base'
 import { LayoutSidebar } from '@/components/layout/layout-sidebar'
@@ -19,7 +26,14 @@ import { useWindowDecorations } from '@/hooks/use-window'
 import { useEventBus } from '@/services/bus'
 import { handleNoticeMessage } from '@/services/notice-handlers'
 import { useThemeMode } from '@/services/states'
-import { skinShells, type SkinPresetKey } from '@/skins/registry'
+import {
+  getLoadedSkinShell,
+  SkinPage,
+  skinShells,
+  type SkinPresetKey,
+} from '@/skins/registry'
+import type { SkinPageKey } from '@/skins/shared/types'
+import { SkinPageActiveContext } from '@/skins/shared/use-skin-active'
 import getSystem from '@/utils/get-system'
 
 import {
@@ -27,6 +41,7 @@ import {
   useLoadingOverlay,
   usePendingFailures,
 } from './_layout/hooks'
+import { navigationItems } from './_navigation-meta'
 
 import 'dayjs/locale/ar'
 import 'dayjs/locale/de'
@@ -74,6 +89,92 @@ const resolveDayjsLocale = (language: string) => {
 
 const OS = getSystem()
 
+const SKIN_PATH_TO_PAGE: Record<string, SkinPageKey> = {
+  [navigationItems.home.path]: 'home',
+  [navigationItems.proxies.path]: 'proxies',
+  [navigationItems.profiles.path]: 'profiles',
+  [navigationItems.connections.path]: 'connections',
+  [navigationItems.rules.path]: 'rules',
+  [navigationItems.logs.path]: 'logs',
+  [navigationItems.unlock.path]: 'unlock',
+  [navigationItems.settings.path]: 'settings',
+}
+
+const IDLE_PREWARM_PAGES: readonly SkinPageKey[] = ['proxies', 'rules']
+
+const SkinPageHost = ({ preset }: { preset: SkinPresetKey }) => {
+  const { pathname } = useLocation()
+  const activePage = SKIN_PATH_TO_PAGE[pathname]
+  const [visited, setVisited] = useState<SkinPageKey[]>(() =>
+    activePage ? [activePage] : [],
+  )
+
+  const mountedPages = useMemo(() => {
+    if (!activePage || visited.includes(activePage)) return visited
+    return [...visited, activePage]
+  }, [activePage, visited])
+
+  useEffect(() => {
+    if (!activePage) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      setVisited((prev) =>
+        prev.includes(activePage) ? prev : [...prev, activePage],
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activePage])
+
+  useEffect(() => {
+    const prewarm = () => {
+      setVisited((prev) => {
+        let next = prev
+        for (const page of IDLE_PREWARM_PAGES) {
+          if (!next.includes(page)) {
+            if (next === prev) next = [...prev]
+            next.push(page)
+          }
+        }
+        return next
+      })
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prewarm, { timeout: 1200 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = window.setTimeout(prewarm, 350)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  if (!activePage) {
+    return (
+      <BaseErrorBoundary>
+        <Outlet />
+      </BaseErrorBoundary>
+    )
+  }
+
+  return (
+    <>
+      {mountedPages.map((page) => {
+        const isActive = page === activePage
+        return (
+          <Activity key={page} mode={isActive ? 'visible' : 'hidden'}>
+            <SkinPageActiveContext value={isActive}>
+              <BaseErrorBoundary>
+                <SkinPage page={page} preset={preset} />
+              </BaseErrorBoundary>
+            </SkinPageActiveContext>
+          </Activity>
+        )
+      })}
+    </>
+  )
+}
+
 interface SkinRootProps {
   preset: SkinPresetKey
   isDark: boolean
@@ -89,7 +190,7 @@ const SkinRoot = ({
   decorated,
   customTitlebar,
 }: SkinRootProps) => {
-  const Shell = skinShells[preset]
+  const Shell = getLoadedSkinShell(preset) ?? skinShells[preset]
   return (
     <Shell
       isDark={isDark}
@@ -97,9 +198,7 @@ const SkinRoot = ({
       decorated={decorated}
       customTitlebar={customTitlebar}
     >
-      <BaseErrorBoundary>
-        <Outlet />
-      </BaseErrorBoundary>
+      <SkinPageHost key={preset} preset={preset} />
     </Shell>
   )
 }

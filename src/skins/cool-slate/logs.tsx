@@ -1,14 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { VirtualList, type VirtualListHandle } from '@/components/base'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useLogData } from '@/hooks/use-log-data'
-import { useVisibility } from '@/hooks/use-visibility'
 import { openLogsDir } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
 import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
+import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
 
-import { useSurgeText } from './text'
+import { useSurgeChinese, useSurgeText } from './text'
 import { SearchInput, SurgeTopbar } from './ui'
 
 const LEVEL_FILTERS: Array<{ key: LogFilter; zh: string; en: string }> = [
@@ -34,25 +42,26 @@ const levelLabel = (type: string) => {
   }
 }
 
-const LogRow = ({ log }: { log: ILogItem }) => {
-  const text = useSurgeText()
+const LogRow = memo(({ log, zh }: { log: ILogItem; zh: boolean }) => {
   const type = log.type.toLowerCase()
   const level = levelLabel(type)
   return (
     <div className="cs-log-row">
       <span className="cs-log-time">{log.time ?? '--'}</span>
       <span className={`cs-log-level ${level.className}`}>
-        {text(LOG_LEVEL_ZH[type] ?? level.text, level.text)}
+        {zh ? (LOG_LEVEL_ZH[type] ?? level.text) : level.text}
       </span>
       <span className="cs-log-msg">{log.payload}</span>
     </div>
   )
-}
+})
 
 export const Logs = () => {
   const text = useSurgeText()
-  const pageVisible = useVisibility()
+  const zh = useSurgeChinese()
+  const pageVisible = useSkinPageVisible()
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [clashLog, setClashLog] = useClashLog()
   const enableLog = clashLog.enable
   const filter = clashLog.logFilter
@@ -66,17 +75,21 @@ export const Logs = () => {
   } = useLogData({ enabled: pageVisible })
 
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    const result = (logData ?? []).filter((item) => {
-      if (filter !== 'all' && !item.type.toLowerCase().includes(filter))
-        return false
-      if (!normalized) return true
-      return `${item.time ?? ''} ${item.type} ${item.payload}`
-        .toLowerCase()
-        .includes(normalized)
-    })
-    return isDescending ? result.reverse() : result
-  }, [filter, isDescending, logData, query])
+    const base = logData ?? []
+    const normalized = deferredQuery.trim().toLowerCase()
+    const result =
+      filter === 'all' && !normalized
+        ? base
+        : base.filter((item) => {
+            if (filter !== 'all' && !item.type.toLowerCase().includes(filter))
+              return false
+            if (!normalized) return true
+            if (item.payload.toLowerCase().includes(normalized)) return true
+            if (item.type.toLowerCase().includes(normalized)) return true
+            return (item.time ?? '').toLowerCase().includes(normalized)
+          })
+    return isDescending ? result.slice().reverse() : result
+  }, [deferredQuery, filter, isDescending, logData])
 
   const handleScroll = useCallback((event: Event) => {
     const element = event.currentTarget as HTMLDivElement
@@ -84,13 +97,15 @@ export const Logs = () => {
       element.scrollHeight - element.scrollTop - element.clientHeight <= 20
   }, [])
 
+  const latestItem = filtered.length > 0 ? filtered[filtered.length - 1] : null
+
   useEffect(() => {
     if (isDescending || filtered.length === 0) return
     if (!scrollRef.current.isNearBottom) return
     virtuosoRef.current?.scrollToIndex(filtered.length - 1, {
-      behavior: 'smooth',
+      behavior: 'auto',
     })
-  }, [filtered.length, isDescending])
+  }, [filtered.length, isDescending, latestItem])
 
   const onOpenLogsDir = () => {
     void openLogsDir().catch((error: unknown) => {
@@ -190,7 +205,7 @@ export const Logs = () => {
               ref={virtuosoRef}
               count={filtered.length}
               estimateSize={30}
-              renderItem={(index) => <LogRow log={filtered[index]} />}
+              renderItem={(index) => <LogRow log={filtered[index]} zh={zh} />}
               onScroll={handleScroll}
               style={{ flex: 1, minHeight: 0 }}
             />

@@ -1,4 +1,11 @@
-import { useMemo, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { ProviderButton } from '@/components/proxy/provider-button'
 import { ProxyChainButton } from '@/components/proxy/proxy-chain-button'
@@ -16,6 +23,7 @@ import {
   useSkinGroupDelays,
   useSkinProxies,
 } from '@/skins/shared/use-skin-proxies'
+import { VirtualGrid } from '@/skins/shared/virtual-grid'
 import type { ResolvedProxyMember } from '@/types/proxy-view'
 
 import { useWpIsZh, useWpText } from './i18n'
@@ -84,20 +92,21 @@ const latencyClass = (delay: number) => {
   }
 }
 
-interface NodeRow {
+interface BaseNodeRow {
   member: ResolvedProxyMember
   index: number
   name: string
+  nameLower: string
   type: string
-  delay: number
   selectable: boolean
   testable: boolean
 }
 
-const buildRows = (
-  entry: SkinProxyGroup,
-  delays: ((member: ResolvedProxyMember) => number) | undefined,
-): NodeRow[] => {
+interface NodeRow extends BaseNodeRow {
+  delay: number
+}
+
+const buildBaseRows = (entry: SkinProxyGroup): BaseNodeRow[] => {
   const groupSelectable = selectableGroup(entry.group.type)
   return entry.members.map(({ index, member }) => {
     const resolved = member.kind !== 'unresolved'
@@ -105,15 +114,113 @@ const buildRows = (
       index,
       member,
       name: member.ref.name,
+      nameLower: member.ref.name.toLowerCase(),
       type: member.kind === 'node' ? member.node.type : member.kind,
-      delay: delays && resolved ? delays(member) : -1,
       selectable: resolved && groupSelectable,
       testable: isTestableMember(member),
     }
   })
 }
 
-export const Proxies = () => {
+const GroupListItem = memo(
+  ({
+    name,
+    type,
+    subtitle,
+    isActive,
+    onSelect,
+  }: {
+    name: string
+    type: string
+    subtitle: string
+    isActive: boolean
+    onSelect: (groupName: string) => void
+  }) => (
+    <li>
+      <button
+        type="button"
+        className="group-btn"
+        aria-pressed={isActive}
+        onClick={() => onSelect(name)}
+      >
+        <span className="group-icon">
+          <Icon name={GROUP_ICONS[type] ?? 'route'} />
+        </span>
+        <span className="group-btn-copy">
+          <span className="group-btn-name">{name}</span>
+          <span className="group-btn-sub">{subtitle}</span>
+        </span>
+        <Icon name="chevron-right" />
+      </button>
+    </li>
+  ),
+)
+
+const NodeCard = memo(
+  ({
+    groupName,
+    row,
+    isSelected,
+    testing,
+    zh,
+    testTitle,
+    onSelect,
+    onTest,
+  }: {
+    groupName: string
+    row: NodeRow
+    isSelected: boolean
+    testing: boolean
+    zh: boolean
+    testTitle: string
+    onSelect: (groupName: string, proxyName: string) => void
+    onTest: (groupName: string, member: ResolvedProxyMember) => void
+  }) => {
+    const delay = testing ? -2 : row.delay
+    return (
+      <div className={`node-card${isSelected ? ' is-selected' : ''}`}>
+        <button
+          type="button"
+          className="node-select"
+          aria-pressed={isSelected}
+          aria-label={row.name}
+          disabled={!row.selectable}
+          onClick={() => onSelect(groupName, row.name)}
+        />
+        <span className="node-card-top">
+          <span className="node-name">{row.name}</span>
+          <Icon name="check" className="node-check" />
+        </span>
+        <span className="node-card-bottom">
+          <span className="node-type">
+            {zh && row.type === 'group'
+              ? '策略组'
+              : zh && row.type === 'unresolved'
+                ? '未解析'
+                : row.type}
+          </span>
+          {row.testable ? (
+            <button
+              type="button"
+              className={latencyClass(delay)}
+              disabled={testing}
+              title={testTitle}
+              onClick={() => onTest(groupName, row.member)}
+            >
+              {formatLatency(delay, undefined, zh)}
+            </button>
+          ) : (
+            <span className={latencyClass(delay)}>
+              {formatLatency(delay, undefined, zh)}
+            </span>
+          )}
+        </span>
+      </div>
+    )
+  },
+)
+
+const ProxiesView = () => {
   const text = useWpText()
   const zh = useWpIsZh()
   const { current: currentProfile } = useProfiles()
@@ -129,6 +236,7 @@ export const Proxies = () => {
     isGroupTesting,
   } = useSkinProxies()
   const delaysByGroup = useSkinGroupDelays(groups)
+  const nodeScrollRef = useRef<HTMLDivElement>(null)
 
   const [testingAll, setTestingAll] = useState(false)
   const [isChainMode, setIsChainMode] = useLocalStorage(CHAIN_MODE_KEY, false)
@@ -143,37 +251,76 @@ export const Proxies = () => {
   })
   const view =
     rawView.scope === scopeKey ? rawView : { ...DEFAULT_VIEW, scope: scopeKey }
-  const updateView = (patch: Partial<ProxyViewState>) =>
-    setRawView({ ...view, ...patch })
+  const updateView = useCallback(
+    (patch: Partial<ProxyViewState>) =>
+      setRawView((prev) => {
+        const base =
+          prev.scope === scopeKey ? prev : { ...DEFAULT_VIEW, scope: scopeKey }
+        return { ...base, ...patch }
+      }),
+    [scopeKey],
+  )
   const { groupQuery, nodeQuery, sort, hideUnavailable, chainTarget } = view
+  const deferredGroupQuery = useDeferredValue(groupQuery)
+  const deferredNodeQuery = useDeferredValue(nodeQuery)
   const selectedGroupName = view.group
 
-  const visibleGroups = useMemo(() => {
-    const keyword = groupQuery.trim().toLowerCase()
-    if (!keyword) return groups
-    return groups.filter((entry) =>
-      entry.group.name.toLowerCase().includes(keyword),
-    )
-  }, [groupQuery, groups])
+  const indexedGroups = useMemo(
+    () =>
+      groups.map((entry) => {
+        const now = entry.group.now
+        const nowMember = now
+          ? entry.members.find((item) => item.member.ref.name === now)?.member
+          : undefined
+        return {
+          entry,
+          nameLower: entry.group.name.toLowerCase(),
+          nowMember,
+        }
+      }),
+    [groups],
+  )
 
-  const activeGroup =
-    visibleGroups.find((entry) => entry.group.name === selectedGroupName) ??
+  const visibleGroups = useMemo(() => {
+    const keyword = deferredGroupQuery.trim().toLowerCase()
+    if (!keyword) return indexedGroups
+    return indexedGroups.filter((item) => item.nameLower.includes(keyword))
+  }, [deferredGroupQuery, indexedGroups])
+
+  const activeEntry =
+    visibleGroups.find((item) => item.entry.group.name === selectedGroupName) ??
     visibleGroups[0]
+  const activeGroup = activeEntry?.entry
 
   const activeGroupName = activeGroup?.group.name ?? ''
   const groupTesting = activeGroupName ? isGroupTesting(activeGroupName) : false
 
+  const baseRows = useMemo(
+    () => (activeGroup ? buildBaseRows(activeGroup) : []),
+    [activeGroup],
+  )
+
+  const activeGroupDelays = activeGroupName
+    ? delaysByGroup.get(activeGroupName)
+    : undefined
+
   const rows = useMemo(() => {
-    if (!activeGroup) return []
-    const delays = delaysByGroup.get(activeGroup.group.name)
-    const keyword = nodeQuery.trim().toLowerCase()
-    const list = buildRows(activeGroup, delays?.of)
-      .filter((row) => !keyword || row.name.toLowerCase().includes(keyword))
-      .filter((row) => {
-        if (!hideUnavailable) return true
-        const tone = getLatencyTone(row.delay)
-        return tone !== 'untested' && tone !== 'bad'
-      })
+    if (baseRows.length === 0) return []
+    const keyword = deferredNodeQuery.trim().toLowerCase()
+    const list: NodeRow[] = []
+    for (let i = 0; i < baseRows.length; i += 1) {
+      const base = baseRows[i]
+      if (keyword && !base.nameLower.includes(keyword)) continue
+      const delay =
+        activeGroupDelays && base.member.kind !== 'unresolved'
+          ? activeGroupDelays.of(base.member)
+          : -1
+      if (hideUnavailable) {
+        const tone = getLatencyTone(delay)
+        if (tone === 'untested' || tone === 'bad') continue
+      }
+      list.push({ ...base, delay })
+    }
     if (sort === 'name') {
       return list.sort((left, right) => left.name.localeCompare(right.name))
     }
@@ -188,7 +335,7 @@ export const Proxies = () => {
       })
     }
     return list
-  }, [activeGroup, delaysByGroup, hideUnavailable, nodeQuery, sort])
+  }, [activeGroupDelays, baseRows, deferredNodeQuery, hideUnavailable, sort])
 
   const modeLabel =
     currentMode === 'global'
@@ -196,19 +343,6 @@ export const Proxies = () => {
       : currentMode === 'direct'
         ? text.modeDirect
         : text.modeRule
-
-  const groupSubtitle = (entry: SkinProxyGroup) => {
-    const now = entry.group.now
-    if (!now) return '--'
-    const member = entry.members.find(
-      (item) => item.member.ref.name === now,
-    )?.member
-    const delay =
-      member && member.kind !== 'unresolved'
-        ? (delaysByGroup.get(entry.group.name)?.of(member) ?? -1)
-        : -1
-    return `${now} · ${formatLatency(delay, undefined, zh)}`
-  }
 
   const groupDescription = (type: string) => {
     if (type === 'Selector') return text.groupDescSelector
@@ -247,16 +381,31 @@ export const Proxies = () => {
     setTestingAll(true)
     try {
       await Promise.all(
-        visibleGroups.map((entry) => testGroupDelay(entry.group.name)),
+        visibleGroups.map(({ entry }) => testGroupDelay(entry.group.name)),
       )
     } finally {
       setTestingAll(false)
     }
   }
 
-  const handleSelectNode = (groupName: string, proxyName: string) => {
-    selectNode(groupName, proxyName)
-  }
+  const handleSelectGroup = useCallback(
+    (name: string) => updateView({ group: name }),
+    [updateView],
+  )
+
+  const handleSelectNode = useCallback(
+    (groupName: string, proxyName: string) => {
+      selectNode(groupName, proxyName)
+    },
+    [selectNode],
+  )
+
+  const handleTestNode = useCallback(
+    (groupName: string, member: ResolvedProxyMember) => {
+      void testNodeDelay(groupName, member)
+    },
+    [testNodeDelay],
+  )
 
   const headerActions = (
     <>
@@ -309,6 +458,7 @@ export const Proxies = () => {
     ) : null
 
   const directMode = currentMode === 'direct'
+  const activeNow = activeGroup?.group.now ?? ''
 
   return (
     <div className="content page-content-fill">
@@ -367,31 +517,24 @@ export const Proxies = () => {
               </div>
             </div>
             <ul className="group-list">
-              {visibleGroups.map((entry) => {
-                const type = entry.group.type
-                const isActive = entry.group.name === activeGroupName
+              {visibleGroups.map(({ entry, nowMember }) => {
+                const now = entry.group.now
+                const delay =
+                  nowMember && nowMember.kind !== 'unresolved'
+                    ? (delaysByGroup.get(entry.group.name)?.of(nowMember) ?? -1)
+                    : -1
+                const subtitle = now
+                  ? `${now} · ${formatLatency(delay, undefined, zh)}`
+                  : '--'
                 return (
-                  <li key={entry.group.name}>
-                    <button
-                      type="button"
-                      className="group-btn"
-                      aria-pressed={isActive}
-                      onClick={() => updateView({ group: entry.group.name })}
-                    >
-                      <span className="group-icon">
-                        <Icon name={GROUP_ICONS[type] ?? 'route'} />
-                      </span>
-                      <span className="group-btn-copy">
-                        <span className="group-btn-name">
-                          {entry.group.name}
-                        </span>
-                        <span className="group-btn-sub">
-                          {groupSubtitle(entry)}
-                        </span>
-                      </span>
-                      <Icon name="chevron-right" />
-                    </button>
-                  </li>
+                  <GroupListItem
+                    key={entry.group.name}
+                    name={entry.group.name}
+                    type={entry.group.type}
+                    subtitle={subtitle}
+                    isActive={entry.group.name === activeGroupName}
+                    onSelect={handleSelectGroup}
+                  />
                 )
               })}
               {visibleGroups.length === 0 ? (
@@ -509,71 +652,29 @@ export const Proxies = () => {
                     </div>
                   </div>
                 </div>
-                <div className="node-scroll">
+                <div className="node-scroll" ref={nodeScrollRef}>
                   {rows.length > 0 ? (
-                    <div className="node-grid">
-                      {rows.map((row) => {
-                        const isSelected = activeGroup.group.now === row.name
-                        const testing = isNodeTesting(
-                          activeGroup.group.name,
-                          row.member,
-                        )
-                        const delay = testing ? -2 : row.delay
-                        return (
-                          <div
-                            key={`${row.name}-${row.index}`}
-                            className={`node-card${isSelected ? ' is-selected' : ''}`}
-                          >
-                            <button
-                              type="button"
-                              className="node-select"
-                              aria-pressed={isSelected}
-                              aria-label={row.name}
-                              disabled={!row.selectable}
-                              onClick={() =>
-                                handleSelectNode(
-                                  activeGroup.group.name,
-                                  row.name,
-                                )
-                              }
-                            />
-                            <span className="node-card-top">
-                              <span className="node-name">{row.name}</span>
-                              <Icon name="check" className="node-check" />
-                            </span>
-                            <span className="node-card-bottom">
-                              <span className="node-type">
-                                {zh && row.type === 'group'
-                                  ? '策略组'
-                                  : zh && row.type === 'unresolved'
-                                    ? '未解析'
-                                    : row.type}
-                              </span>
-                              {row.testable ? (
-                                <button
-                                  type="button"
-                                  className={latencyClass(delay)}
-                                  disabled={testing}
-                                  title={text.testGroup}
-                                  onClick={() =>
-                                    void testNodeDelay(
-                                      activeGroup.group.name,
-                                      row.member,
-                                    )
-                                  }
-                                >
-                                  {formatLatency(delay, undefined, zh)}
-                                </button>
-                              ) : (
-                                <span className={latencyClass(delay)}>
-                                  {formatLatency(delay, undefined, zh)}
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
+                    <VirtualGrid
+                      items={rows}
+                      scrollRef={nodeScrollRef}
+                      minColWidth={172}
+                      rowHeight={78}
+                      gap={10}
+                      overscan={4}
+                      renderItem={(row) => (
+                        <NodeCard
+                          key={`${row.name}-${row.index}`}
+                          groupName={activeGroupName}
+                          row={row}
+                          isSelected={activeNow === row.name}
+                          testing={isNodeTesting(activeGroupName, row.member)}
+                          zh={zh}
+                          testTitle={text.testGroup}
+                          onSelect={handleSelectNode}
+                          onTest={handleTestNode}
+                        />
+                      )}
+                    />
                   ) : (
                     <EmptyState
                       icon="search"
@@ -627,4 +728,9 @@ export const Proxies = () => {
       )}
     </div>
   )
+}
+
+export const Proxies = () => {
+  const { current } = useProfiles()
+  return <ProxiesView key={current?.uid ?? 'none'} />
 }

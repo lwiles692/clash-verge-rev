@@ -1,14 +1,23 @@
-import { useCallback, useMemo, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
+import { VirtualList, type VirtualListHandle } from '@/components/base'
 import { ProviderButton } from '@/components/proxy/provider-button'
 import { ProxyChainButton } from '@/components/proxy/proxy-chain-button'
 import { ProxyGroups } from '@/components/proxy/proxy-groups'
 import { useProfiles } from '@/hooks/use-profiles'
 import { groupTypeZh } from '@/skins/shared/labels'
 import {
-  skinNodes,
   isTestableMember,
   selectableGroup,
+  skinNodes,
   type SkinNode,
   type SkinProxyGroup,
 } from '@/skins/shared/proxy-groups'
@@ -17,6 +26,7 @@ import {
   useSkinGroupDelays,
   useSkinProxies,
 } from '@/skins/shared/use-skin-proxies'
+import { VirtualGrid } from '@/skins/shared/virtual-grid'
 import {
   isIdleChain,
   isInteractableMember,
@@ -25,7 +35,7 @@ import {
 import { compareByDelay } from '@/utils/delay'
 
 import { CsIcon } from './icons'
-import { useSurgeText } from './text'
+import { useSurgeChinese, useSurgeText } from './text'
 import {
   LatencyPill,
   ModeSegmented,
@@ -36,7 +46,16 @@ import {
 
 type SortKey = 'default' | 'delay' | 'name'
 
-function nodeRoutes(nodes: SkinNode[], groups: SkinProxyGroup[]) {
+interface NodeRouteEntry {
+  groupName: string
+  member: SkinNode
+  searchKey: string
+}
+
+function nodeRoutes(
+  nodes: SkinNode[],
+  groups: SkinProxyGroup[],
+): NodeRouteEntry[] {
   const routes = new Map<string, { groupName: string; member: SkinNode }>()
   for (const { group, members } of groups) {
     for (const { member } of members) {
@@ -48,13 +67,14 @@ function nodeRoutes(nodes: SkinNode[], groups: SkinProxyGroup[]) {
       }
     }
   }
-  return nodes.map(
-    (member) =>
-      routes.get(member.node.recordId) ?? {
-        member,
-        groupName: '',
-      },
-  )
+  return nodes.map((member) => {
+    const route = routes.get(member.node.recordId)
+    return {
+      member: route?.member ?? member,
+      groupName: route?.groupName ?? '',
+      searchKey: `${member.ref.name} ${member.node.type}`.toLowerCase(),
+    }
+  })
 }
 
 const readChainMode = () => {
@@ -65,8 +85,238 @@ const readChainMode = () => {
   }
 }
 
+const PolicyGroupCard = memo(
+  ({
+    name,
+    type,
+    now,
+    delayMs,
+    timeout,
+    testing,
+    open,
+    zh,
+    onToggleMenu,
+  }: {
+    name: string
+    type: string
+    now: string | undefined
+    delayMs: number
+    timeout: number
+    testing: boolean
+    open: boolean
+    zh: boolean
+    onToggleMenu: (groupName: string, anchor: HTMLButtonElement) => void
+  }) => (
+    <button
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      className={'cs-node-card cs-policy-card' + (open ? ' cs-selected' : '')}
+      onClick={(event) => onToggleMenu(name, event.currentTarget)}
+    >
+      <span className="cs-card-kicker">
+        {zh ? groupTypeZh(type) : type}
+        <LatencyPill
+          delayMs={delayMs}
+          timeout={timeout}
+          testing={testing}
+          zh={zh}
+        />
+      </span>
+      <strong title={name}>{name}</strong>
+      <span className="cs-group-current" title={now}>
+        {now || '—'}
+      </span>
+    </button>
+  ),
+)
+
+const ProxyNodeCard = memo(
+  ({
+    member,
+    groupName,
+    canSelect,
+    selected,
+    testing,
+    delayMs,
+    timeout,
+    zh,
+    globalName,
+    globalFixed,
+    onSelect,
+    onTest,
+  }: {
+    member: SkinNode
+    groupName: string
+    canSelect: boolean
+    selected: boolean
+    testing: boolean
+    delayMs: number
+    timeout: number
+    zh: boolean
+    globalName?: string
+    globalFixed?: string
+    onSelect: (groupName: string, proxyName: string, fixed?: string) => void
+    onTest: (groupName: string, member: ResolvedProxyMember) => void
+  }) => {
+    const name = member.ref.name
+    const handleTest = useCallback(() => {
+      if (!testing) onTest(groupName, member)
+    }, [groupName, member, onTest, testing])
+
+    return (
+      <div className="cs-node-card-wrap">
+        <button
+          type="button"
+          className={
+            'cs-node-card cs-proxy-node' + (selected ? ' cs-selected' : '')
+          }
+          disabled={!canSelect && testing}
+          onClick={() => {
+            if (canSelect && globalName) onSelect(globalName, name, globalFixed)
+            else handleTest()
+          }}
+        >
+          <span className="cs-card-kicker">
+            {member.node.type}
+            {selected && <span>✓</span>}
+          </span>
+          <strong title={name}>{name}</strong>
+        </button>
+        <LatencyPill
+          delayMs={delayMs}
+          timeout={timeout}
+          testing={testing}
+          zh={zh}
+          onTest={canSelect && !testing ? handleTest : undefined}
+        />
+      </div>
+    )
+  },
+)
+
+const MENU_VIRTUALIZE_THRESHOLD = 40
+const MENU_ROW_HEIGHT = 32
+
+const PolicyGroupMenu = ({
+  menu,
+  groupMenu,
+  testingAll,
+  timeout,
+  zh,
+  delayOf,
+  isGroupTesting,
+  isNodeTesting,
+  onTestGroup,
+  onSelectNode,
+  onClose,
+}: {
+  menu: { name: string; x: number; y: number; anchor: HTMLButtonElement }
+  groupMenu: SkinProxyGroup
+  testingAll: boolean
+  timeout: number
+  zh: boolean
+  delayOf: (name: string, member: ResolvedProxyMember) => number
+  isGroupTesting: (name: string) => boolean
+  isNodeTesting: (name: string, member: ResolvedProxyMember) => boolean
+  onTestGroup: (name: string) => void
+  onSelectNode: (groupName: string, proxyName: string, fixed?: string) => void
+  onClose: () => void
+}) => {
+  const text = useSurgeText()
+  const listRef = useRef<VirtualListHandle>(null)
+  const { group, members } = groupMenu
+  const groupSelectable = selectableGroup(group.type)
+  const groupTesting = isGroupTesting(group.name)
+  const canTestGroup = useMemo(
+    () => members.some(({ member }) => isTestableMember(member)),
+    [members],
+  )
+  const virtualized = members.length > MENU_VIRTUALIZE_THRESHOLD
+
+  useEffect(() => {
+    if (!virtualized || !group.now) return
+    const selectedIdx = members.findIndex(
+      ({ member }) => member.ref.name === group.now,
+    )
+    if (selectedIdx > 0) {
+      listRef.current?.scrollToIndex(selectedIdx, { align: 'center' })
+    }
+  }, [group.now, members, virtualized])
+
+  const renderMember = (entryIndex: number) => {
+    const { member, index } = members[entryIndex]
+    const name = member.ref.name
+    const checked = group.now === name
+    return (
+      <button
+        type="button"
+        className="cs-policy-member"
+        key={index}
+        role="menuitemradio"
+        aria-checked={checked}
+        disabled={
+          !groupSelectable ||
+          !isInteractableMember(member) ||
+          isIdleChain(member)
+        }
+        onClick={() => {
+          onSelectNode(group.name, name, group.fixed)
+          onClose()
+        }}
+      >
+        <span>{checked ? '✓' : ''}</span>
+        <span title={name}>{name}</span>
+        <LatencyPill
+          delayMs={delayOf(group.name, member)}
+          timeout={timeout}
+          testing={groupTesting || isNodeTesting(group.name, member)}
+          zh={zh}
+        />
+      </button>
+    )
+  }
+
+  return (
+    <SkinMenu position={menu} close={onClose}>
+      <button
+        type="button"
+        role="menuitem"
+        className="cs-policy-test"
+        disabled={testingAll || groupTesting || !canTestGroup}
+        onClick={() => onTestGroup(menu.name)}
+      >
+        <CsIcon name="bolt" size={14} />
+        {groupTesting
+          ? text('测速中...', 'Testing...')
+          : text('延迟测试', 'Latency test')}
+      </button>
+      <hr />
+      {virtualized ? (
+        <VirtualList
+          ref={listRef}
+          count={members.length}
+          estimateSize={MENU_ROW_HEIGHT}
+          fixedSize
+          overscan={8}
+          getItemKey={(i) => members[i].index}
+          renderItem={renderMember}
+          style={{
+            height: Math.min(360, members.length * MENU_ROW_HEIGHT),
+            minHeight: 0,
+          }}
+        />
+      ) : (
+        members.map((_, idx) => renderMember(idx))
+      )}
+    </SkinMenu>
+  )
+}
+
 const ProxiesView = () => {
   const text = useSurgeText()
+  const zh = useSurgeChinese()
+  const workspaceRef = useRef<HTMLDivElement>(null)
   const {
     groups,
     currentMode,
@@ -88,11 +338,16 @@ const ProxiesView = () => {
     anchor: HTMLButtonElement
   } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
-  const groupMenu = groups.find(({ group }) => group.name === menu?.name)
+  const groupMenu = useMemo(
+    () =>
+      menu ? groups.find(({ group }) => group.name === menu.name) : undefined,
+    [groups, menu],
+  )
   const { current } = useProfiles()
   const [testingAll, setTestingAll] = useState(false)
   const [selectedGroup, setSelectedGroup] = useState('')
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [sort, setSort] = useState<SortKey>('default')
   const [chainMode, setChainMode] = useState(readChainMode)
   const [chainTarget, setChainTarget] = useState<{
@@ -111,31 +366,50 @@ const ProxiesView = () => {
     () => nodeRoutes(skinNodes(proxyView), groups),
     [proxyView, groups],
   )
-  const delaysByGroup = useSkinGroupDelays(
-    groups,
-    nodes.some((node) => node.groupName === ''),
+  const hasUngrouped = useMemo(
+    () => nodes.some((node) => node.groupName === ''),
+    [nodes],
   )
+  const delaysByGroup = useSkinGroupDelays(groups, hasUngrouped)
   const global = currentMode === 'global' ? proxyView?.global : null
-  const delayOf = (name: string, member: ResolvedProxyMember) =>
-    delaysByGroup.get(name)?.of(member) ?? -1
-  const normalized = query.trim().toLowerCase()
-  const visible = nodes.filter(
-    ({ member }) =>
-      !normalized ||
-      (member.ref.name + ' ' + member.node.type)
-        .toLowerCase()
-        .includes(normalized),
+
+  const groupCards = useMemo(
+    () =>
+      groups.map(({ group, members }) => ({
+        group,
+        selectedMember: group.now
+          ? members.find(({ member }) => member.ref.name === group.now)?.member
+          : undefined,
+      })),
+    [groups],
   )
-  if (sort === 'name')
-    visible.sort((a, b) => a.member.ref.name.localeCompare(b.member.ref.name))
-  if (sort === 'delay')
-    visible.sort((a, b) =>
-      compareByDelay(
-        delayOf(a.groupName, a.member),
-        delayOf(b.groupName, b.member),
-        timeout,
-      ),
-    )
+
+  const delayOf = useCallback(
+    (name: string, member: ResolvedProxyMember) =>
+      delaysByGroup.get(name)?.of(member) ?? -1,
+    [delaysByGroup],
+  )
+
+  const visible = useMemo(() => {
+    const normalized = deferredQuery.trim().toLowerCase()
+    const filtered = normalized
+      ? nodes.filter(({ searchKey }) => searchKey.includes(normalized))
+      : nodes
+    if (sort === 'default') return filtered
+    const copy = filtered.slice()
+    if (sort === 'name') {
+      copy.sort((a, b) => a.member.ref.name.localeCompare(b.member.ref.name))
+    } else if (sort === 'delay') {
+      copy.sort((a, b) =>
+        compareByDelay(
+          delayOf(a.groupName, a.member),
+          delayOf(b.groupName, b.member),
+          timeout,
+        ),
+      )
+    }
+    return copy
+  }, [deferredQuery, delayOf, nodes, sort, timeout])
 
   const testAll = async () => {
     const batches = new Map<string, SkinNode[]>()
@@ -153,6 +427,7 @@ const ProxiesView = () => {
       setTestingAll(false)
     }
   }
+
   const applyChainMode = (enabled: boolean) => {
     setChainMode(enabled)
     if (!enabled) setChainTarget(undefined)
@@ -173,6 +448,31 @@ const ProxiesView = () => {
     })
     if (!chainMode) applyChainMode(true)
   }
+
+  const handleToggleGroupMenu = useCallback(
+    (groupName: string, anchor: HTMLButtonElement) => {
+      setMenu((prev) => {
+        if (prev?.name === groupName) return null
+        const rect = anchor.getBoundingClientRect()
+        return {
+          name: groupName,
+          x: rect.left,
+          y: rect.bottom + 5,
+          anchor,
+        }
+      })
+    },
+    [],
+  )
+
+  const handleTestNode = useCallback(
+    (groupName: string, member: ResolvedProxyMember) => {
+      void testNodeDelay(groupName, member)
+    },
+    [testNodeDelay],
+  )
+
+  const globalSelectable = Boolean(global && selectableGroup(global.type))
 
   return (
     <div className="cs-page-fill cs-proxies-page">
@@ -197,7 +497,7 @@ const ProxiesView = () => {
         <span className="cs-topbar-divider" />
         <TopbarToggles />
       </SurgeTopbar>
-      <div className="cs-workspace">
+      <div className="cs-workspace" ref={workspaceRef}>
         {chainMode ? (
           <>
             <div className="cs-chain-banner">
@@ -240,114 +540,43 @@ const ProxiesView = () => {
                 <span className="cs-panel-meta">{groups.length}</span>
               </h2>
               <div className="cs-node-grid">
-                {groups.map(({ group, members }) => {
-                  const selected = members.find(
-                    ({ member }) => member.ref.name === group.now,
-                  )
-                  const open = menu?.name === group.name
-                  return (
-                    <button
-                      type="button"
-                      key={group.name}
-                      aria-haspopup="menu"
-                      aria-expanded={open}
-                      className={
-                        'cs-node-card cs-policy-card' +
-                        (open ? ' cs-selected' : '')
-                      }
-                      onClick={(event) => {
-                        if (open) {
-                          closeMenu()
-                          return
-                        }
-                        const anchor = event.currentTarget
-                        const rect = anchor.getBoundingClientRect()
-                        setMenu({
-                          name: group.name,
-                          x: rect.left,
-                          y: rect.bottom + 5,
-                          anchor,
-                        })
-                      }}
-                    >
-                      <span className="cs-card-kicker">
-                        {text(groupTypeZh(group.type), group.type)}
-                        <LatencyPill
-                          delayMs={
-                            selected ? delayOf(group.name, selected.member) : -1
-                          }
-                          timeout={timeout}
-                          testing={
-                            isGroupTesting(group.name) ||
-                            (!!selected &&
-                              isNodeTesting(group.name, selected.member))
-                          }
-                        />
-                      </span>
-                      <strong title={group.name}>{group.name}</strong>
-                      <span className="cs-group-current" title={group.now}>
-                        {group.now || '—'}
-                      </span>
-                    </button>
-                  )
-                })}
+                {groupCards.map(({ group, selectedMember }) => (
+                  <PolicyGroupCard
+                    key={group.name}
+                    name={group.name}
+                    type={group.type}
+                    now={group.now}
+                    delayMs={
+                      selectedMember ? delayOf(group.name, selectedMember) : -1
+                    }
+                    timeout={timeout}
+                    testing={
+                      isGroupTesting(group.name) ||
+                      (!!selectedMember &&
+                        isNodeTesting(group.name, selectedMember))
+                    }
+                    open={menu?.name === group.name}
+                    zh={zh}
+                    onToggleMenu={handleToggleGroupMenu}
+                  />
+                ))}
               </div>
               {menu && groupMenu && (
-                <SkinMenu position={menu} close={closeMenu}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="cs-policy-test"
-                    disabled={
-                      testingAll ||
-                      isGroupTesting(menu.name) ||
-                      !groupMenu.members.some(({ member }) =>
-                        isTestableMember(member),
-                      )
-                    }
-                    onClick={() => void testGroupDelay(menu.name)}
-                  >
-                    <CsIcon name="bolt" size={14} />
-                    {isGroupTesting(menu.name)
-                      ? text('测速中...', 'Testing...')
-                      : text('延迟测试', 'Latency test')}
-                  </button>
-                  <hr />
-                  {groupMenu.members.map(({ member, index }) => {
-                    const { group } = groupMenu
-                    const name = member.ref.name
-                    const checked = group.now === name
-                    return (
-                      <button
-                        type="button"
-                        className="cs-policy-member"
-                        key={index}
-                        role="menuitemradio"
-                        aria-checked={checked}
-                        disabled={
-                          !selectableGroup(group.type) ||
-                          !isInteractableMember(member) ||
-                          isIdleChain(member)
-                        }
-                        onClick={() => {
-                          selectNode(group.name, name, group.fixed)
-                          closeMenu()
-                        }}
-                      >
-                        <span>{checked ? '✓' : ''}</span>
-                        <span title={name}>{name}</span>
-                        <LatencyPill
-                          delayMs={delayOf(group.name, member)}
-                          timeout={timeout}
-                          testing={
-                            isGroupTesting(group.name) ||
-                            isNodeTesting(group.name, member)
-                          }
-                        />
-                      </button>
-                    )
-                  })}
-                </SkinMenu>
+                <PolicyGroupMenu
+                  menu={menu}
+                  groupMenu={groupMenu}
+                  testingAll={testingAll}
+                  timeout={timeout}
+                  zh={zh}
+                  delayOf={delayOf}
+                  isGroupTesting={isGroupTesting}
+                  isNodeTesting={isNodeTesting}
+                  onTestGroup={(name) => {
+                    void testGroupDelay(name)
+                  }}
+                  onSelectNode={selectNode}
+                  onClose={closeMenu}
+                />
               )}
             </section>
             <section className="cs-proxy-section">
@@ -395,56 +624,44 @@ const ProxiesView = () => {
                     : text('测试全部', 'Test all')}
                 </button>
               </div>
-              <div className="cs-node-grid">
-                {visible.map(({ member, groupName }) => {
-                  const name = member.ref.name
-                  const canSelect =
-                    global &&
-                    global.name === groupName &&
-                    selectableGroup(global.type)
-                  const selected = canSelect && global.now === name
-                  const testing =
-                    testingAll ||
-                    isGroupTesting(groupName) ||
-                    isNodeTesting(groupName, member)
-                  const test = () => {
-                    if (!testing) void testNodeDelay(groupName, member)
-                  }
-                  return (
-                    <div
-                      key={member.node.recordId}
-                      className="cs-node-card-wrap"
-                    >
-                      <button
-                        type="button"
-                        className={
-                          'cs-node-card cs-proxy-node' +
-                          (selected ? ' cs-selected' : '')
-                        }
-                        disabled={!canSelect && testing}
-                        onClick={() => {
-                          if (canSelect)
-                            selectNode(global.name, name, global.fixed)
-                          else test()
-                        }}
-                      >
-                        <span className="cs-card-kicker">
-                          {member.node.type}
-                          {selected && <span>✓</span>}
-                        </span>
-                        <strong title={name}>{name}</strong>
-                      </button>
-                      <LatencyPill
+              {visible.length > 0 ? (
+                <VirtualGrid
+                  items={visible}
+                  scrollRef={workspaceRef}
+                  minColWidth={176}
+                  rowHeight={108}
+                  gap={10}
+                  overscan={4}
+                  renderItem={({ member, groupName }) => {
+                    const canSelect = Boolean(
+                      globalSelectable && global?.name === groupName,
+                    )
+                    const selected =
+                      canSelect && global?.now === member.ref.name
+                    const testing =
+                      testingAll ||
+                      isGroupTesting(groupName) ||
+                      isNodeTesting(groupName, member)
+                    return (
+                      <ProxyNodeCard
+                        key={member.node.recordId}
+                        member={member}
+                        groupName={groupName}
+                        canSelect={canSelect}
+                        selected={selected}
+                        testing={testing}
                         delayMs={delayOf(groupName, member)}
                         timeout={timeout}
-                        testing={testing}
-                        onTest={canSelect && !testing ? test : undefined}
+                        zh={zh}
+                        globalName={global?.name}
+                        globalFixed={global?.fixed}
+                        onSelect={selectNode}
+                        onTest={handleTestNode}
                       />
-                    </div>
-                  )
-                })}
-              </div>
-              {!visible.length && (
+                    )
+                  }}
+                />
+              ) : (
                 <div className="cs-empty">
                   {text('没有匹配的节点', 'No matching nodes')}
                 </div>

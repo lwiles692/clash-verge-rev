@@ -5,15 +5,19 @@ import {
   save as saveDialog,
 } from '@tauri-apps/plugin-dialog'
 import { useLockFn } from 'ahooks'
-import { type Ref, useRef, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BaseDialog, DialogRef } from '@/components/base'
 import { useSettingDialog } from '@/components/setting/settings-search-context'
-import { createDuplicateSkinDraft } from '@/features/skin/theme-resolver'
+import {
+  createDuplicateSkinDraft,
+  resolveSkinUiPreset,
+} from '@/features/skin/theme-resolver'
 import { useSkins } from '@/hooks/use-skins'
 import { showNotice } from '@/services/notice-service'
 import type { SkinPackage } from '@/services/skin'
+import { preloadSkinBundle } from '@/skins/registry'
 
 import { SkinEditorDialog } from './skin-editor-dialog'
 import { SkinPreviewCard } from './skin-preview-card'
@@ -54,6 +58,15 @@ export function SkinCenterDialog({ ref }: { ref?: Ref<DialogRef> }) {
     close: () => setOpen(false),
   }))
 
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => {
+      void preloadSkinBundle('warm-paper').catch(() => {})
+      void preloadSkinBundle('cool-slate').catch(() => {})
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
   const allIds = skins.map((skin) => skin.id)
   const builtinSkins = skins.filter((skin) => skin.builtin)
   const customSkins = skins.filter((skin) => !skin.builtin)
@@ -76,7 +89,13 @@ export function SkinCenterDialog({ ref }: { ref?: Ref<DialogRef> }) {
     if (skin.id === activeSkinId || applyingId !== null) return
     setApplyingId(skin.id)
     try {
-      await applySkin(skin.id)
+      const targetPreset = resolveSkinUiPreset(skin)
+      await Promise.all([
+        applySkin(skin.id),
+        targetPreset !== 'classic'
+          ? preloadSkinBundle(targetPreset).catch(() => {})
+          : Promise.resolve(),
+      ])
       showNotice.success('settings.components.verge.skin.notifications.applied')
     } catch (err) {
       showNotice.error(err)

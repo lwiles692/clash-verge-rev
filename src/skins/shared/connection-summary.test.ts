@@ -4,6 +4,7 @@ import {
   classifyConnectionOutbound,
   connectionHost,
   EMPTY_CONNECTION_SUMMARY,
+  parseTimestampMs,
   summarizeConnections,
 } from './connection-summary'
 
@@ -123,5 +124,17 @@ describe('summarizeConnections', () => {
     expect(
       summary.recentCounts.reduce((total, count) => total + count, 0),
     ).toBe(3)
+  })
+})
+
+describe('parseTimestampMs', () => {
+  it('parses valid ISO timestamps consistently and returns 0 for invalid values', () => {
+    const iso = '2026-01-01T12:00:00.000Z'
+    const expected = Date.parse(iso)
+    expect(parseTimestampMs(iso)).toBe(expected)
+    expect(parseTimestampMs(iso)).toBe(expected)
+    expect(parseTimestampMs('')).toBe(0)
+    expect(parseTimestampMs(undefined)).toBe(0)
+    expect(parseTimestampMs('not-a-date')).toBe(0)
   })
 })

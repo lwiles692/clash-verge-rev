@@ -1,16 +1,16 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
-import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
 import { showNotice } from '@/services/notice-service'
 import { formatLatency, getLatencyTone } from '@/skins/shared/format'
 import type { LatencyTone } from '@/skins/shared/format'
 import { NativeModal, type ModalProps } from '@/skins/shared/native-modal'
+import { useOptimisticSystemProxy } from '@/skins/shared/use-optimistic-system-proxy'
 
 import { CsIcon } from './icons'
-import { useSurgeChinese, useSurgeText } from './text'
+import { useSurgeText } from './text'
 
 const TONE_CLASS: Record<LatencyTone, string> = {
   good: 'cs-lat-good',
@@ -23,44 +23,47 @@ const TONE_CLASS: Record<LatencyTone, string> = {
 
 const notifyError = (error: unknown) => showNotice.error(error)
 
-export const LatencyPill = ({
-  delayMs,
-  testing = false,
-  timeout,
-  onTest,
-}: {
-  delayMs: number
-  testing?: boolean
-  timeout?: number
-  onTest?: () => void
-}) => {
-  const zh = useSurgeChinese()
-  const value = testing ? -2 : delayMs
-  const tone = getLatencyTone(value, timeout)
-  const className = `cs-latency ${TONE_CLASS[tone]}${testing ? ' cs-testing' : ''}`
-  if (onTest) {
+export const LatencyPill = memo(
+  ({
+    delayMs,
+    testing = false,
+    timeout,
+    zh,
+    onTest,
+  }: {
+    delayMs: number
+    testing?: boolean
+    timeout?: number
+    zh: boolean
+    onTest?: () => void
+  }) => {
+    const value = testing ? -2 : delayMs
+    const tone = getLatencyTone(value, timeout)
+    const className = `cs-latency ${TONE_CLASS[tone]}${testing ? ' cs-testing' : ''}`
+    if (onTest) {
+      return (
+        <button
+          type="button"
+          className={`${className} cs-lat-button`}
+          data-tauri-drag-region="false"
+          onClick={(event) => {
+            event.stopPropagation()
+            onTest()
+          }}
+        >
+          <span className="cs-lat-dot" />
+          {formatLatency(value, timeout, zh)}
+        </button>
+      )
+    }
     return (
-      <button
-        type="button"
-        className={`${className} cs-lat-button`}
-        data-tauri-drag-region="false"
-        onClick={(event) => {
-          event.stopPropagation()
-          onTest()
-        }}
-      >
+      <span className={className}>
         <span className="cs-lat-dot" />
         {formatLatency(value, timeout, zh)}
-      </button>
+      </span>
     )
-  }
-  return (
-    <span className={className}>
-      <span className="cs-lat-dot" />
-      {formatLatency(value, timeout, zh)}
-    </span>
-  )
-}
+  },
+)
 
 export const SurgeTopbar = ({
   title,
@@ -125,8 +128,8 @@ export const ModeSegmented = () => {
 
 export const TopbarToggles = () => {
   const text = useSurgeText()
-  const { indicator: systemProxyEnabled, toggleSystemProxy } =
-    useSystemProxyState()
+  const { enabled: systemProxyEnabled, toggleSystemProxy } =
+    useOptimisticSystemProxy()
   const { isTunModeAvailable, runningMode } = useSystemState()
   const { verge, patchVerge } = useVerge()
   const tunEnabled = verge?.enable_tun_mode ?? false

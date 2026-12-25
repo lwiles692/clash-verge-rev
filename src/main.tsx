@@ -20,6 +20,7 @@ import {
 } from './services/preload'
 import { swrConfig } from './services/query-client'
 import { ThemeModeProvider, UpdateStateProvider } from './services/states'
+import { preloadSkinBundle } from './skins/registry'
 import { AppStoreProvider } from './store/app-store'
 import { disableWebViewShortcuts } from './utils/disable-webview-shortcuts'
 
@@ -60,10 +61,12 @@ const initializeApp = (initialThemeMode: 'light' | 'dark') => {
 }
 
 const bootstrap = async () => {
-  const appDataPromise = preloadAppData()
-  void preloadHomePageCards()
-
-  const { initialThemeMode } = await appDataPromise
+  const { initialThemeMode, activePreset } = await preloadAppData()
+  if (activePreset === 'classic') {
+    void preloadHomePageCards()
+  } else {
+    await preloadSkinBundle(activePreset).catch(() => {})
+  }
   initializeApp(initialThemeMode)
 }
 

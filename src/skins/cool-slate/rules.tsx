@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { VirtualList } from '@/components/base'
 import { ProviderButton } from '@/components/rule/provider-button'
 import { useProviderUpdates } from '@/hooks/use-provider-updates'
-import { useVisibility } from '@/hooks/use-visibility'
 import { useAppRefreshers, useRulesData } from '@/providers/app-data-context'
+import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
 
 import { CsIcon } from './icons'
 import {
@@ -12,9 +19,12 @@ import {
   formatCompactCount,
   ruleBucket,
   ruleTypeLabel,
+  useSurgeChinese,
   useSurgeText,
 } from './text'
 import { SearchInput, SurgeTopbar } from './ui'
+
+const REFRESH_THROTTLE_MS = 15_000
 
 const behaviorZh = {
   Classical: '经典规则',
@@ -22,95 +32,126 @@ const behaviorZh = {
   IpCidr: 'IP 网段',
 }
 
-const RuleRow = ({
-  index,
-  label,
-  payload,
-  proxy,
-  size,
-}: {
-  index: number
+interface IndexedRule {
+  lineNo: number
   label: string
+  bucket: string
   payload: string
   proxy: string
   size: number
-}) => {
-  const text = useSurgeText()
-  const isDirect = proxy === 'DIRECT'
-  const isReject = proxy === 'REJECT' || proxy === 'REJECT-DROP'
-  return (
-    <div className="cs-vrow cs-rule-cols">
-      <span className="cs-line-no">{String(index).padStart(3, '0')}</span>
-      <span>
-        <span className="cs-type-pill">{label}</span>
-      </span>
-      <span className="cs-mono" style={{ fontWeight: 500 }} title={payload}>
-        {payload || '--'}
-      </span>
-      <span>
-        <span
-          className={`cs-route-pill${isDirect ? ' cs-direct' : isReject ? ' cs-reject' : ''}`}
-        >
-          {isDirect || isReject ? (
-            proxy
-          ) : (
-            <>
-              <span className="cs-region-code">{text('策略', 'POL')}</span>
-              {proxy || '--'}
-            </>
-          )}
-        </span>
-      </span>
-      <span className="cs-rule-text cs-align-right">
-        {size > 0
-          ? text(
-              `规则集 ${size.toLocaleString()} 条`,
-              `${size.toLocaleString()} rules`,
-            )
-          : '--'}
-      </span>
-    </div>
-  )
+  searchKey: string
 }
+
+const RuleRow = memo(
+  ({
+    index,
+    label,
+    payload,
+    proxy,
+    size,
+    zh,
+  }: {
+    index: number
+    label: string
+    payload: string
+    proxy: string
+    size: number
+    zh: boolean
+  }) => {
+    const isDirect = proxy === 'DIRECT'
+    const isReject = proxy === 'REJECT' || proxy === 'REJECT-DROP'
+    return (
+      <div className="cs-vrow cs-rule-cols">
+        <span className="cs-line-no">{String(index).padStart(3, '0')}</span>
+        <span>
+          <span className="cs-type-pill">{label}</span>
+        </span>
+        <span className="cs-mono" style={{ fontWeight: 500 }} title={payload}>
+          {payload || '--'}
+        </span>
+        <span>
+          <span
+            className={`cs-route-pill${isDirect ? ' cs-direct' : isReject ? ' cs-reject' : ''}`}
+          >
+            {isDirect || isReject ? (
+              proxy
+            ) : (
+              <>
+                <span className="cs-region-code">{zh ? '策略' : 'POL'}</span>
+                {proxy || '--'}
+              </>
+            )}
+          </span>
+        </span>
+        <span className="cs-rule-text cs-align-right">
+          {size > 0
+            ? zh
+              ? `规则集 ${size.toLocaleString()} 条`
+              : `${size.toLocaleString()} rules`
+            : '--'}
+        </span>
+      </div>
+    )
+  },
+)
 
 export const Rules = () => {
   const text = useSurgeText()
-  const pageVisible = useVisibility()
+  const zh = useSurgeChinese()
+  const pageVisible = useSkinPageVisible()
   const { rules, ruleProviders } = useRulesData()
   const { refreshRules, refreshRuleProviders } = useAppRefreshers()
   const { updating, updateAllProviders } = useProviderUpdates('rule', () =>
     Object.keys(ruleProviders),
   )
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [bucket, setBucket] = useState('all')
   const [policy, setPolicy] = useState('all')
+  const lastRefreshRef = useRef(0)
 
   useEffect(() => {
-    if (pageVisible) {
-      Promise.all([refreshRules(), refreshRuleProviders()]).catch(console.error)
-    }
-  }, [refreshRules, refreshRuleProviders, pageVisible])
+    if (!pageVisible) return
+    const now = Date.now()
+    if (rules.length > 0 && now - lastRefreshRef.current < REFRESH_THROTTLE_MS)
+      return
+    lastRefreshRef.current = now
+    Promise.all([refreshRules(), refreshRuleProviders()]).catch(console.error)
+  }, [refreshRules, refreshRuleProviders, pageVisible, rules.length])
 
   const providers = useMemo(() => Object.values(ruleProviders), [ruleProviders])
 
-  const buckets = useMemo(() => {
-    const found = new Set<string>()
-    for (const rule of rules) {
-      found.add(ruleBucket(ruleTypeLabel(rule.type)))
-    }
-    return Array.from(found)
-  }, [rules])
+  const { indexedRules, buckets, policies } = useMemo(() => {
+    const foundBuckets = new Set<string>()
+    const policyCounts = new Map<string, number>()
+    const indexed = new Array<IndexedRule>(rules.length)
 
-  const policies = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const rule of rules) {
-      const name = rule.proxy
-      if (!name) continue
-      counts.set(name, (counts.get(name) ?? 0) + 1)
+    for (let index = 0; index < rules.length; index += 1) {
+      const rule = rules[index]
+      const label = ruleTypeLabel(rule.type)
+      const itemBucket = ruleBucket(label)
+      foundBuckets.add(itemBucket)
+      if (rule.proxy) {
+        policyCounts.set(rule.proxy, (policyCounts.get(rule.proxy) ?? 0) + 1)
+      }
+      indexed[index] = {
+        lineNo: index + 1,
+        label,
+        bucket: itemBucket,
+        payload: rule.payload,
+        proxy: rule.proxy,
+        size: rule.size ?? 0,
+        searchKey: `${label} ${rule.payload} ${rule.proxy}`.toLowerCase(),
+      }
     }
-    return Array.from(counts.entries())
-      .sort((left, right) => right[1] - left[1])
-      .map(([name]) => name)
+
+    return {
+      indexedRules: indexed,
+      buckets: Array.from(foundBuckets),
+      policies: Array.from(policyCounts.entries())
+        .sort((left, right) => right[1] - left[1])
+        .map(([name]) => name),
+    }
   }, [rules])
 
   const activeBucket =
@@ -119,33 +160,17 @@ export const Rules = () => {
     policy === 'all' || policies.includes(policy) ? policy : 'all'
 
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    const result: Array<{
-      lineNo: number
-      label: string
-      payload: string
-      proxy: string
-      size: number
-    }> = []
-    for (let index = 0; index < rules.length; index += 1) {
-      const rule = rules[index]
-      const label = ruleTypeLabel(rule.type)
-      if (activeBucket !== 'all' && ruleBucket(label) !== activeBucket) continue
-      if (activePolicy !== 'all' && rule.proxy !== activePolicy) continue
-      if (normalized) {
-        const haystack = `${label} ${rule.payload} ${rule.proxy}`.toLowerCase()
-        if (!haystack.includes(normalized)) continue
-      }
-      result.push({
-        lineNo: index + 1,
-        label,
-        payload: rule.payload,
-        proxy: rule.proxy,
-        size: rule.size ?? 0,
-      })
+    const normalized = deferredQuery.trim().toLowerCase()
+    if (activeBucket === 'all' && activePolicy === 'all' && !normalized) {
+      return indexedRules
     }
-    return result
-  }, [activeBucket, activePolicy, query, rules])
+    return indexedRules.filter((entry) => {
+      if (activeBucket !== 'all' && entry.bucket !== activeBucket) return false
+      if (activePolicy !== 'all' && entry.proxy !== activePolicy) return false
+      if (normalized && !entry.searchKey.includes(normalized)) return false
+      return true
+    })
+  }, [activeBucket, activePolicy, deferredQuery, indexedRules])
 
   const isUpdating = updating.size > 0
 
@@ -267,7 +292,9 @@ export const Rules = () => {
           {filtered.length > 0 ? (
             <VirtualList
               count={filtered.length}
-              estimateSize={36}
+              estimateSize={34}
+              fixedSize
+              getItemKey={(index) => filtered[index].lineNo}
               renderItem={(index) => {
                 const rule = filtered[index]
                 return (
@@ -277,6 +304,7 @@ export const Rules = () => {
                     payload={rule.payload}
                     proxy={rule.proxy}
                     size={rule.size}
+                    zh={zh}
                   />
                 )
               }}

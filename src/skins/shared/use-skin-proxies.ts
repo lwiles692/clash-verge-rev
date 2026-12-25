@@ -20,6 +20,7 @@ import {
   selectableGroup,
   type SkinProxyGroup,
 } from './proxy-groups'
+import { useSkinPageVisible } from './use-skin-active'
 
 const DEFAULT_TIMEOUT = 10000
 const DEFAULT_LATENCY_URL = 'http://cp.cloudflare.com/generate_204'
@@ -64,8 +65,14 @@ export function useSkinGroupDelays(
   return useGroupsDelays(names)
 }
 
+interface OptimisticSelection {
+  proxyName: string
+  baseView: ProxyViewV1 | undefined
+}
+
 export const useSkinProxies = () => {
-  const { proxyView } = useProxiesData()
+  const pageVisible = useSkinPageVisible()
+  const { proxyView } = useProxiesData(pageVisible)
   const { refreshProxy } = useAppRefreshers()
   const { currentMode, isPending, onChangeMode } = useClashModeController()
   const { verge } = useVerge()
@@ -78,16 +85,53 @@ export const useSkinProxies = () => {
   const [groupTests, setGroupTests] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   )
+  const [optimisticSelections, setOptimisticSelections] = useState<
+    ReadonlyMap<string, OptimisticSelection>
+  >(() => new Map())
 
   const { select } = useProxySelection({
     onError: () => {
+      setOptimisticSelections(new Map())
       void refreshProxy().catch(console.error)
     },
   })
 
+  const effectiveProxyView = useMemo(() => {
+    if (!proxyView || optimisticSelections.size === 0) return proxyView
+    let globalChanged = false
+    let groupsChanged = false
+    const globalOpt = proxyView.global
+      ? optimisticSelections.get(proxyView.global.name)
+      : undefined
+    const nextGlobal =
+      proxyView.global &&
+      globalOpt &&
+      globalOpt.baseView === proxyView &&
+      proxyView.global.now !== globalOpt.proxyName
+        ? ((globalChanged = true),
+          { ...proxyView.global, now: globalOpt.proxyName })
+        : proxyView.global
+
+    const nextGroups = proxyView.groups.map((group) => {
+      const opt = optimisticSelections.get(group.name)
+      if (!opt || opt.baseView !== proxyView || group.now === opt.proxyName) {
+        return group
+      }
+      groupsChanged = true
+      return { ...group, now: opt.proxyName }
+    })
+
+    if (!globalChanged && !groupsChanged) return proxyView
+    return {
+      ...proxyView,
+      global: nextGlobal,
+      groups: nextGroups,
+    }
+  }, [optimisticSelections, proxyView])
+
   const groups = useMemo<SkinProxyGroup[]>(
-    () => projectSkinProxyGroups(proxyView, currentMode),
-    [currentMode, proxyView],
+    () => projectSkinProxyGroups(effectiveProxyView, currentMode),
+    [currentMode, effectiveProxyView],
   )
 
   const isNodeTesting = useCallback(
@@ -122,6 +166,14 @@ export const useSkinProxies = () => {
         if (member.ref.name !== proxyName || !isInteractableMember(member)) {
           continue
         }
+        setOptimisticSelections((prev) => {
+          const next = new Map(prev)
+          next.set(group.name, {
+            proxyName: member.ref.name,
+            baseView: proxyView,
+          })
+          return next
+        })
         select(group.name, member.ref.name, fixed ?? group.fixed)
         return
       }
@@ -185,7 +237,7 @@ export const useSkinProxies = () => {
 
   return {
     groups,
-    proxyView,
+    proxyView: effectiveProxyView,
     timeout,
     testMembers,
     currentMode,

@@ -41,6 +41,12 @@ export const NativeModal = ({
       if (typeof dialog.close === 'function') dialog.close()
       else dialog.removeAttribute('open')
     }
+    return () => {
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') dialog.close()
+        else dialog.removeAttribute('open')
+      }
+    }
   }, [open])
 
   return (

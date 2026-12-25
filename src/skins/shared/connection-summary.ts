@@ -2,6 +2,22 @@ const RECENT_BUCKET_COUNT = 12
 const RECENT_WINDOW_MS = 60_000
 const TOP_HOST_LIMIT = 5
 const REJECT_TARGETS = new Set(['REJECT', 'REJECT-DROP'])
+const TIMESTAMP_CACHE_MAX = 2048
+
+const timestampCache = new Map<string, number>()
+
+export const parseTimestampMs = (value: string | undefined): number => {
+  if (!value) return 0
+  const cached = timestampCache.get(value)
+  if (cached !== undefined) return cached
+  const parsed = Date.parse(value)
+  const result = Number.isNaN(parsed) ? 0 : parsed
+  if (timestampCache.size >= TIMESTAMP_CACHE_MAX) {
+    timestampCache.clear()
+  }
+  timestampCache.set(value, result)
+  return result
+}
 
 export const CONNECTION_BUCKET_MS = RECENT_WINDOW_MS / RECENT_BUCKET_COUNT
 
@@ -64,6 +80,18 @@ export const summarizeConnections = (
   let tcpCount = 0
   let udpCount = 0
 
+  const recordRecent = (connection: IConnectionsItem) => {
+    const started = parseTimestampMs(connection.start)
+    if (!started) return
+    const age = now - started
+    if (age < 0 || age >= RECENT_WINDOW_MS) return
+    const index =
+      RECENT_BUCKET_COUNT - 1 - Math.floor(age / CONNECTION_BUCKET_MS)
+    if (index >= 0 && index < RECENT_BUCKET_COUNT) {
+      recentCounts[index] += 1
+    }
+  }
+
   for (const connection of snapshot.activeConnections) {
     if ((connection.metadata?.network ?? '').toLowerCase() === 'udp') {
       udpCount += 1
@@ -76,21 +104,11 @@ export const summarizeConnections = (
     if (host) {
       hostBytes.set(host, (hostBytes.get(host) ?? 0) + bytes)
     }
+    recordRecent(connection)
   }
 
-  for (const connection of [
-    ...snapshot.activeConnections,
-    ...snapshot.closedConnections,
-  ]) {
-    const started = Date.parse(connection.start)
-    if (Number.isNaN(started)) continue
-    const age = now - started
-    if (age < 0 || age >= RECENT_WINDOW_MS) continue
-    const index =
-      RECENT_BUCKET_COUNT - 1 - Math.floor(age / CONNECTION_BUCKET_MS)
-    if (index >= 0 && index < RECENT_BUCKET_COUNT) {
-      recentCounts[index] += 1
-    }
+  for (const connection of snapshot.closedConnections) {
+    recordRecent(connection)
   }
 
   const topHosts = Array.from(hostBytes, ([host, bytes]) => ({ host, bytes }))

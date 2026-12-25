@@ -1,7 +1,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useProfiles } from '@/hooks/use-profiles'
 import { createProfile, deleteProfile, getRuntimeLogs } from '@/services/cmds'
@@ -27,159 +27,247 @@ import {
 } from './text'
 import { CsModal, SurgeTopbar } from './ui'
 
-const ProfileCard = ({
-  item,
-  active,
-  updating,
-  onSelect,
-  onEditInfo,
-  onEditFile,
-  onUpdate,
-  onDelete,
-  onMenu,
-  protectedItem,
-}: {
-  item: IProfileItem
-  active: boolean
-  updating: boolean
-  onSelect: () => void
-  onEditInfo: () => void
-  onEditFile: () => void
-  onUpdate: () => void
-  onDelete: () => void
-  onMenu: React.MouseEventHandler<HTMLElement>
-  protectedItem: boolean
-}) => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
-  const quota = profileQuota(item)
-  const isRemote = item.type === 'remote'
-  const host = profileHost(item)
-  const updated = formatRelativeSeconds(item.updated, zh)
+const ProfileCard = memo(
+  ({
+    item,
+    active,
+    updating,
+    onSelect,
+    onEditInfo,
+    onEditFile,
+    onUpdate,
+    onDelete,
+    onMenu,
+    protectedItem,
+  }: {
+    item: IProfileItem
+    active: boolean
+    updating: boolean
+    onSelect: () => void
+    onEditInfo: () => void
+    onEditFile: () => void
+    onUpdate: () => void
+    onDelete: () => void
+    onMenu: React.MouseEventHandler<HTMLElement>
+    protectedItem: boolean
+  }) => {
+    const text = useSurgeText()
+    const zh = useSurgeChinese()
+    const quota = profileQuota(item)
+    const isRemote = item.type === 'remote'
+    const host = profileHost(item)
+    const updated = formatRelativeSeconds(item.updated, zh)
 
-  return (
-    <div
-      onContextMenu={onMenu}
-      className={`cs-profile-card${active ? ' cs-active' : ''}`}
-    >
-      <div className="cs-pc-head">
-        <div>
-          <div className="cs-pc-title">
-            {item.name || text('未命名配置', 'Untitled profile')}
-            <span
-              className={`cs-status-badge ${active ? 'cs-good' : 'cs-neutral'}`}
-            >
-              {active
-                ? text('当前启用', 'Active')
-                : isRemote
-                  ? text('备用', 'Standby')
-                  : text('本地', 'Local')}
-            </span>
+    return (
+      <div
+        onContextMenu={onMenu}
+        className={`cs-profile-card${active ? ' cs-active' : ''}`}
+      >
+        <div className="cs-pc-head">
+          <div>
+            <div className="cs-pc-title">
+              {item.name || text('未命名配置', 'Untitled profile')}
+              <span
+                className={`cs-status-badge ${active ? 'cs-good' : 'cs-neutral'}`}
+              >
+                {active
+                  ? text('当前启用', 'Active')
+                  : isRemote
+                    ? text('备用', 'Standby')
+                    : text('本地', 'Local')}
+              </span>
+            </div>
+            <div className="cs-pc-host">
+              {host} ·{' '}
+              {isRemote
+                ? text('远程订阅', 'Remote')
+                : text('本地文件', 'Local file')}
+            </div>
           </div>
-          <div className="cs-pc-host">
-            {host} ·{' '}
+          <span className="cs-rule-text">{updated}</span>
+        </div>
+
+        {quota ? (
+          <div>
+            <div className="cs-quota-track">
+              <div
+                className="cs-quota-fill"
+                style={{
+                  width: `${quota.percent}%`,
+                  background: active ? 'var(--accent)' : 'var(--green)',
+                }}
+              />
+            </div>
+            <div className="cs-quota-meta">
+              <span>
+                {text('已用', 'Used')} {formatBytes(quota.used)} /{' '}
+                {formatBytes(quota.total)}
+              </span>
+              <span>
+                {quota.expireDays !== null
+                  ? text(
+                      `剩余 ${formatBytes(quota.total - quota.used)} · ${quota.expireDays} 天后到期`,
+                      `${formatBytes(quota.total - quota.used)} left · ${quota.expireDays}d`,
+                    )
+                  : text('长期有效', 'No expiry')}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="cs-pc-note">
             {isRemote
-              ? text('远程订阅', 'Remote')
-              : text('本地文件', 'Local file')}
+              ? text(
+                  '该订阅未返回流量配额信息',
+                  'This subscription reports no traffic quota',
+                )
+              : text(
+                  '本地配置不消耗远程流量配额',
+                  'Local profiles do not consume remote quota',
+                )}
           </div>
-        </div>
-        <span className="cs-rule-text">{updated}</span>
-      </div>
+        )}
 
-      {quota ? (
-        <div>
-          <div className="cs-quota-track">
-            <div
-              className="cs-quota-fill"
-              style={{
-                width: `${quota.percent}%`,
-                background: active ? 'var(--accent)' : 'var(--green)',
-              }}
-            />
-          </div>
-          <div className="cs-quota-meta">
-            <span>
-              {text('已用', 'Used')} {formatBytes(quota.used)} /{' '}
-              {formatBytes(quota.total)}
-            </span>
-            <span>
-              {quota.expireDays !== null
-                ? text(
-                    `剩余 ${formatBytes(quota.total - quota.used)} · ${quota.expireDays} 天后到期`,
-                    `${formatBytes(quota.total - quota.used)} left · ${quota.expireDays}d`,
-                  )
-                : text('长期有效', 'No expiry')}
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div className="cs-pc-note">
-          {isRemote
-            ? text(
-                '该订阅未返回流量配额信息',
-                'This subscription reports no traffic quota',
-              )
-            : text(
-                '本地配置不消耗远程流量配额',
-                'Local profiles do not consume remote quota',
-              )}
-        </div>
-      )}
-
-      <div className="cs-pc-actions">
-        <div className="cs-pc-action-btns">
-          {!active ? (
-            <button type="button" className="cs-tiny-btn" onClick={onSelect}>
-              {text('启用', 'Activate')}
+        <div className="cs-pc-actions">
+          <div className="cs-pc-action-btns">
+            {!active ? (
+              <button type="button" className="cs-tiny-btn" onClick={onSelect}>
+                {text('启用', 'Activate')}
+              </button>
+            ) : null}
+            {isRemote ? (
+              <button
+                type="button"
+                className="cs-tiny-btn"
+                disabled={updating}
+                onClick={onUpdate}
+              >
+                {updating ? text('更新中', 'Updating') : text('更新', 'Update')}
+              </button>
+            ) : null}
+            <button type="button" className="cs-tiny-btn" onClick={onEditFile}>
+              {text('YAML', 'YAML')}
             </button>
-          ) : null}
-          {isRemote ? (
+            <button type="button" className="cs-tiny-btn" onClick={onEditInfo}>
+              {text('信息', 'Info')}
+            </button>
             <button
               type="button"
               className="cs-tiny-btn"
-              disabled={updating}
-              onClick={onUpdate}
+              aria-haspopup="menu"
+              onClick={onMenu}
             >
-              {updating ? text('更新中', 'Updating') : text('更新', 'Update')}
+              {text('更多', 'More')}
             </button>
-          ) : null}
-          <button type="button" className="cs-tiny-btn" onClick={onEditFile}>
-            {text('YAML', 'YAML')}
-          </button>
-          <button type="button" className="cs-tiny-btn" onClick={onEditInfo}>
-            {text('信息', 'Info')}
+            <button
+              type="button"
+              className="cs-tiny-btn cs-danger"
+              disabled={protectedItem}
+              onClick={onDelete}
+            >
+              {text('删除', 'Delete')}
+            </button>
+          </div>
+          <span className="cs-rule-text">
+            {isRemote
+              ? text('远程订阅', 'Remote')
+              : text('本地 YAML', 'Local YAML')}
+          </span>
+        </div>
+      </div>
+    )
+  },
+)
+
+const CsProfileImportBar = memo(
+  ({ onEnhance }: { onEnhance: (failure?: string) => Promise<boolean> }) => {
+    const text = useSurgeText()
+    const [url, setUrl] = useState('')
+    const [importing, setImporting] = useState(false)
+
+    const onImport = useCallback(async () => {
+      const submittedUrl = url.trim()
+      if (!submittedUrl || importing) return
+      if (!isValidUrl(submittedUrl)) {
+        showNotice.error(
+          text('请输入合法的订阅链接', 'Enter a valid profile URL'),
+        )
+        return
+      }
+      setImporting(true)
+      try {
+        if (!(await importSkinProfile(submittedUrl))) return
+        setUrl((currentValue) =>
+          currentValue.trim() === submittedUrl ? '' : currentValue,
+        )
+        await onEnhance(
+          text(
+            '订阅已导入，但配置校验/激活失败，请检查配置内容',
+            'Profile imported, but validation/activation failed — check the profile',
+          ),
+        )
+      } catch (error) {
+        showNotice.error(error)
+      } finally {
+        setImporting(false)
+      }
+    }, [importing, onEnhance, text, url])
+
+    const onPaste = useCallback(async () => {
+      try {
+        const clipboard = await readText()
+        if (clipboard) setUrl(clipboard.trim())
+      } catch (error) {
+        showNotice.error(error)
+      }
+    }, [])
+
+    return (
+      <div className="cs-panel">
+        <div className="cs-import-bar">
+          <input
+            className="cs-import-input"
+            type="text"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+                return
+              }
+              event.preventDefault()
+              void onImport()
+            }}
+            placeholder={text(
+              '粘贴 Clash / Mihomo YAML 订阅链接，或直接将 .yaml 文件拖入下方...',
+              'Paste a Clash / Mihomo YAML URL, or drop a .yaml file below...',
+            )}
+          />
+          <button
+            type="button"
+            className="cs-ghost-btn"
+            onClick={() => {
+              void onPaste()
+            }}
+          >
+            {text('剪贴板粘贴', 'Paste')}
           </button>
           <button
             type="button"
-            className="cs-tiny-btn"
-            aria-haspopup="menu"
-            onClick={onMenu}
+            className="cs-primary-btn"
+            disabled={!url.trim() || importing}
+            onClick={() => {
+              void onImport()
+            }}
           >
-            {text('更多', 'More')}
-          </button>
-          <button
-            type="button"
-            className="cs-tiny-btn cs-danger"
-            disabled={protectedItem}
-            onClick={onDelete}
-          >
-            {text('删除', 'Delete')}
+            {text('导入订阅', 'Import')}
           </button>
         </div>
-        <span className="cs-rule-text">
-          {isRemote
-            ? text('远程订阅', 'Remote')
-            : text('本地 YAML', 'Local YAML')}
-        </span>
       </div>
-    </div>
-  )
-}
+    )
+  },
+)
 
 export const Profiles = () => {
   const text = useSurgeText()
-  const [url, setUrl] = useState('')
-  const [importing, setImporting] = useState(false)
   const operations = useProfileOperations()
   const {
     open,
@@ -191,6 +279,7 @@ export const Profiles = () => {
     updatingIds,
     updateOne,
   } = operations
+  const updatingSet = useMemo(() => new Set(updatingIds), [updatingIds])
   const [pendingDelete, setPendingDelete] = useState<IProfileItem | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [updatingAll, setUpdatingAll] = useState(false)
@@ -284,43 +373,6 @@ export const Profiles = () => {
       void unlisten.then((cleanup) => cleanup?.()).catch(console.warn)
     }
   }, [mutateProfiles, onEnhance, text])
-
-  const onImport = useCallback(async () => {
-    const submittedUrl = url.trim()
-    if (!submittedUrl || importing) return
-    if (!isValidUrl(submittedUrl)) {
-      showNotice.error(
-        text('请输入合法的订阅链接', 'Enter a valid profile URL'),
-      )
-      return
-    }
-    setImporting(true)
-    try {
-      if (!(await importSkinProfile(submittedUrl))) return
-      setUrl((currentValue) =>
-        currentValue.trim() === submittedUrl ? '' : currentValue,
-      )
-      await onEnhance(
-        text(
-          '订阅已导入，但配置校验/激活失败，请检查配置内容',
-          'Profile imported, but validation/activation failed — check the profile',
-        ),
-      )
-    } catch (error) {
-      showNotice.error(error)
-    } finally {
-      setImporting(false)
-    }
-  }, [importing, onEnhance, text, url])
-
-  const onPaste = useCallback(async () => {
-    try {
-      const clipboard = await readText()
-      if (clipboard) setUrl(clipboard.trim())
-    } catch (error) {
-      showNotice.error(error)
-    }
-  }, [])
 
   const onUpdateAll = useCallback(async () => {
     if (batchInFlightRef.current) return
@@ -442,46 +494,7 @@ export const Profiles = () => {
       </SurgeTopbar>
 
       <div className="cs-workspace">
-        <div className="cs-panel">
-          <div className="cs-import-bar">
-            <input
-              className="cs-import-input"
-              type="text"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
-                  return
-                }
-                event.preventDefault()
-                void onImport()
-              }}
-              placeholder={text(
-                '粘贴 Clash / Mihomo YAML 订阅链接，或直接将 .yaml 文件拖入下方...',
-                'Paste a Clash / Mihomo YAML URL, or drop a .yaml file below...',
-              )}
-            />
-            <button
-              type="button"
-              className="cs-ghost-btn"
-              onClick={() => {
-                void onPaste()
-              }}
-            >
-              {text('剪贴板粘贴', 'Paste')}
-            </button>
-            <button
-              type="button"
-              className="cs-primary-btn"
-              disabled={!url.trim() || importing}
-              onClick={() => {
-                void onImport()
-              }}
-            >
-              {text('导入订阅', 'Import')}
-            </button>
-          </div>
-        </div>
+        <CsProfileImportBar onEnhance={onEnhance} />
 
         <div className="cs-profiles-grid">
           {items.map((item) => {
@@ -491,7 +504,7 @@ export const Profiles = () => {
                 key={item.uid ?? item.name}
                 item={item}
                 active={current?.uid === item.uid}
-                updating={updatingIds.includes(uid)}
+                updating={updatingSet.has(uid)}
                 onSelect={() => {
                   if (item.uid) selectProfile(item.uid, false, current?.uid)
                 }}

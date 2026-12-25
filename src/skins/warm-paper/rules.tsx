@@ -1,15 +1,23 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { Rule } from 'tauri-plugin-mihomo-api'
 
 import { ProviderButton } from '@/components/rule/provider-button'
-import { useVisibility } from '@/hooks/use-visibility'
 import { useAppRefreshers, useRulesData } from '@/providers/app-data-context'
+import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
 
 import { useWpText } from './i18n'
 import { EmptyState, Icon, PageHeader } from './primitives'
 
 const ROW_HEIGHT = 36
+const REFRESH_THROTTLE_MS = 15_000
 
 const RULE_TYPE_NAMES: Record<string, string> = {
   GeoIP: 'GEOIP',
@@ -64,75 +72,150 @@ const policyDot = (proxy: string) => {
   return 'var(--purple)'
 }
 
-const rulePayloadText = (rule: Rule) =>
-  typeof rule.type === 'string' ? rule.payload || '-' : '-'
+interface IndexedRule {
+  order: number
+  typeLabel: string
+  tagClass: string
+  payload: string
+  proxy: string
+  dotColor: string
+  isNetwork: boolean
+  isRuleSet: boolean
+  searchKey: string
+}
+
+const RuleTableRow = memo(
+  ({
+    entry,
+    unknownLabel,
+    sourceRuleSet,
+    sourceConfig,
+  }: {
+    entry: IndexedRule
+    unknownLabel: string
+    sourceRuleSet: string
+    sourceConfig: string
+  }) => (
+    <tr>
+      <td className="num" style={{ color: 'var(--text-label)' }}>
+        {entry.order}
+      </td>
+      <td>
+        <span className={entry.tagClass}>
+          {entry.typeLabel === 'UNKNOWN' ? unknownLabel : entry.typeLabel}
+        </span>
+      </td>
+      <th scope="row" title={entry.payload}>
+        <span
+          className={entry.isNetwork ? 'mono' : undefined}
+          style={{ fontWeight: 500 }}
+        >
+          {entry.payload}
+        </span>
+      </th>
+      <td>
+        <span
+          className="status-dot-label"
+          style={{
+            color: 'var(--text-primary)',
+            fontWeight: 500,
+          }}
+        >
+          <span className="dot" style={{ background: entry.dotColor }} />
+          {entry.proxy || '--'}
+        </span>
+      </td>
+      <td style={{ color: 'var(--text-label)', fontSize: 12 }}>
+        {entry.isRuleSet ? sourceRuleSet : sourceConfig}
+      </td>
+    </tr>
+  ),
+)
 
 export const Rules = () => {
   const text = useWpText()
   const { rules } = useRulesData()
   const { refreshRules, refreshRuleProviders } = useAppRefreshers()
-  const pageVisible = useVisibility()
+  const pageVisible = useSkinPageVisible()
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [typeFilter, setTypeFilter] = useState('all')
   const [policyFilter, setPolicyFilter] = useState('all')
   const [typeSort, setTypeSort] = useState<'none' | 'asc' | 'desc'>('none')
   const scrollRef = useRef<HTMLDivElement>(null)
+  const lastRefreshRef = useRef(0)
 
   useEffect(() => {
     if (!pageVisible) return
+    const now = Date.now()
+    if (rules.length > 0 && now - lastRefreshRef.current < REFRESH_THROTTLE_MS)
+      return
+    lastRefreshRef.current = now
     void Promise.all([refreshRules(), refreshRuleProviders()]).catch(
       console.error,
     )
-  }, [pageVisible, refreshRuleProviders, refreshRules])
+  }, [pageVisible, refreshRuleProviders, refreshRules, rules.length])
 
-  const typeOptions = useMemo(() => {
-    const seen = new Set<string>()
-    for (const rule of rules) {
-      seen.add(ruleTypeLabel(rule.type))
-    }
-    return Array.from(seen).sort((left, right) => left.localeCompare(right))
-  }, [rules])
+  const { indexedRules, typeOptions, policyOptions } = useMemo(() => {
+    const typesSeen = new Set<string>()
+    const policiesSeen = new Set<string>()
+    const indexed = new Array<IndexedRule>(rules.length)
 
-  const policyOptions = useMemo(() => {
-    const seen = new Set<string>()
-    for (const rule of rules) {
-      if (rule.proxy) seen.add(rule.proxy)
+    for (let i = 0; i < rules.length; i += 1) {
+      const rule = rules[i]
+      const typeLabel = ruleTypeLabel(rule.type)
+      const payload = typeof rule.type === 'string' ? rule.payload || '-' : '-'
+      const proxy = rule.proxy ?? ''
+      typesSeen.add(typeLabel)
+      if (proxy) policiesSeen.add(proxy)
+      indexed[i] = {
+        order: i + 1,
+        typeLabel,
+        tagClass: tagClassForType(typeLabel),
+        payload,
+        proxy,
+        dotColor: policyDot(proxy),
+        isNetwork: typeLabel.startsWith('IP-') || typeLabel.includes('PORT'),
+        isRuleSet: typeLabel === 'RULE-SET',
+        searchKey: `${payload} ${proxy} ${typeLabel}`.toLowerCase(),
+      }
     }
-    return Array.from(seen).sort((left, right) => left.localeCompare(right))
+
+    return {
+      indexedRules: indexed,
+      typeOptions: Array.from(typesSeen).sort((a, b) => a.localeCompare(b)),
+      policyOptions: Array.from(policiesSeen).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    }
   }, [rules])
 
   const rows = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
-    const indexed = rules.map((rule, index) => ({
-      rule,
-      order: index + 1,
-      typeLabel: ruleTypeLabel(rule.type),
-    }))
-    const filtered = indexed.filter((entry) => {
-      if (typeFilter !== 'all' && entry.typeLabel !== typeFilter) return false
-      if (policyFilter !== 'all' && entry.rule.proxy !== policyFilter)
-        return false
-      if (!keyword) return true
-      return (
-        rulePayloadText(entry.rule).toLowerCase().includes(keyword) ||
-        entry.rule.proxy.toLowerCase().includes(keyword) ||
-        entry.typeLabel.toLowerCase().includes(keyword)
-      )
-    })
+    const keyword = deferredQuery.trim().toLowerCase()
+    let filtered = indexedRules
+    if (typeFilter !== 'all' || policyFilter !== 'all' || keyword) {
+      filtered = indexedRules.filter((entry) => {
+        if (typeFilter !== 'all' && entry.typeLabel !== typeFilter) return false
+        if (policyFilter !== 'all' && entry.proxy !== policyFilter) return false
+        if (keyword && !entry.searchKey.includes(keyword)) return false
+        return true
+      })
+    }
     if (typeSort === 'none') return filtered
     const direction = typeSort === 'asc' ? 1 : -1
-    return [...filtered].sort(
-      (left, right) =>
-        left.typeLabel.localeCompare(right.typeLabel) * direction,
-    )
-  }, [policyFilter, query, rules, typeFilter, typeSort])
+    return filtered
+      .slice()
+      .sort(
+        (left, right) =>
+          left.typeLabel.localeCompare(right.typeLabel) * direction,
+      )
+  }, [deferredQuery, indexedRules, policyFilter, typeFilter, typeSort])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    measureElement: (element) => element.getBoundingClientRect().height,
-    overscan: 14,
+    overscan: 12,
   })
   const virtualRows = virtualizer.getVirtualItems()
   const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0
@@ -283,63 +366,14 @@ export const Rules = () => {
                 ) : null}
                 {virtualRows.map((virtualRow) => {
                   const entry = rows[virtualRow.index]
-                  const payload = rulePayloadText(entry.rule)
-                  const isNetwork =
-                    entry.typeLabel.startsWith('IP-') ||
-                    entry.typeLabel.includes('PORT')
                   return (
-                    <tr
-                      key={`${entry.rule.index}-${virtualRow.index}`}
-                      data-index={virtualRow.index}
-                      ref={virtualizer.measureElement}
-                    >
-                      <td
-                        className="num"
-                        style={{ color: 'var(--text-label)' }}
-                      >
-                        {entry.order}
-                      </td>
-                      <td>
-                        <span className={tagClassForType(entry.typeLabel)}>
-                          {entry.typeLabel === 'UNKNOWN'
-                            ? text.ruleTypeUnknown
-                            : entry.typeLabel}
-                        </span>
-                      </td>
-                      <th scope="row" title={payload}>
-                        <span
-                          className={isNetwork ? 'mono' : undefined}
-                          style={{ fontWeight: 500 }}
-                        >
-                          {payload}
-                        </span>
-                      </th>
-                      <td>
-                        <span
-                          className="status-dot-label"
-                          style={{
-                            color: 'var(--text-primary)',
-                            fontWeight: 500,
-                          }}
-                        >
-                          <span
-                            className="dot"
-                            style={{ background: policyDot(entry.rule.proxy) }}
-                          />
-                          {entry.rule.proxy || '--'}
-                        </span>
-                      </td>
-                      <td
-                        style={{
-                          color: 'var(--text-label)',
-                          fontSize: 12,
-                        }}
-                      >
-                        {entry.typeLabel === 'RULE-SET'
-                          ? text.ruleSourceRuleSet
-                          : text.ruleSourceConfig}
-                      </td>
-                    </tr>
+                    <RuleTableRow
+                      key={entry.order}
+                      entry={entry}
+                      unknownLabel={text.ruleTypeUnknown}
+                      sourceRuleSet={text.ruleSourceRuleSet}
+                      sourceConfig={text.ruleSourceConfig}
+                    />
                   )
                 })}
                 {paddingBottom > 0 ? (

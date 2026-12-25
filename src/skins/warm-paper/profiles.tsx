@@ -2,7 +2,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
 import dayjs from 'dayjs'
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useProfiles } from '@/hooks/use-profiles'
@@ -59,12 +59,97 @@ const expiryText = (
   return `${text.profileExpiresInPrefix}${days}${text.profileExpiresInSuffix}`
 }
 
+const WpProfileImportBar = memo(
+  ({
+    onEnhance,
+    onPreviewRuntime,
+  }: {
+    onEnhance: () => Promise<boolean>
+    onPreviewRuntime: () => void
+  }) => {
+    const text = useWpText()
+    const [url, setUrl] = useState('')
+    const [loading, setLoading] = useState(false)
+
+    const handleImport = async () => {
+      if (loading) return
+      const submitted = url.trim()
+      if (!submitted) return
+      if (!isValidUrl(submitted)) {
+        showNotice.error(text.profileImportInvalid)
+        return
+      }
+      setLoading(true)
+      try {
+        if (!(await importSkinProfile(submitted))) return
+        setUrl((current) => (current.trim() === submitted ? '' : current))
+        await onEnhance()
+      } catch (error) {
+        showNotice.error(error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    const handlePaste = async () => {
+      try {
+        const content = await readText()
+        if (content) setUrl(content.trim())
+      } catch (error) {
+        showNotice.error(error)
+      }
+    }
+
+    return (
+      <div className="import-bar">
+        <div className="input-icon-wrap">
+          <Icon name="plus" />
+          <input
+            type="text"
+            className="text-input mono"
+            value={url}
+            placeholder={text.importUrlPlaceholder}
+            aria-label={text.importAction}
+            onChange={(event) => setUrl(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              void handleImport()
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => void handlePaste()}
+        >
+          {text.pasteAction}
+        </button>
+        <button
+          type="button"
+          className={`btn btn-primary${loading ? ' is-loading' : ''}`}
+          disabled={!url.trim() || loading}
+          onClick={() => void handleImport()}
+        >
+          {loading ? text.loading : text.importAction}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={onPreviewRuntime}
+        >
+          <Icon name="file" />
+          {text.runtimePreview}
+        </button>
+      </div>
+    )
+  },
+)
+
 export const Profiles = () => {
   const text = useWpText()
   const zh = useWpIsZh()
   const { profiles, current, mutateProfiles } = useProfiles()
-  const [url, setUrl] = useState('')
-  const [loading, setLoading] = useState(false)
   const [updatingAll, setUpdatingAll] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<IProfileItem | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -80,6 +165,8 @@ export const Profiles = () => {
     updatingIds,
     updateOne,
   } = operations
+  const updatingSet = useMemo(() => new Set(updatingIds), [updatingIds])
+  const openRuntime = useCallback(() => open({ kind: 'runtime' }), [open])
   const { t } = useTranslation()
   const [logsOpen, setLogsOpen] = useState(false)
   const { runningMode } = useSystemState()
@@ -136,35 +223,6 @@ export const Profiles = () => {
       void unlisten.then((cleanup) => cleanup?.()).catch(console.warn)
     }
   }, [enhance, text.profileOnlyYaml])
-
-  const handleImport = async () => {
-    if (loading) return
-    const submitted = url.trim()
-    if (!submitted) return
-    if (!isValidUrl(submitted)) {
-      showNotice.error(text.profileImportInvalid)
-      return
-    }
-    setLoading(true)
-    try {
-      if (!(await importSkinProfile(submitted))) return
-      setUrl((current) => (current.trim() === submitted ? '' : current))
-      await enhance()
-    } catch (error) {
-      showNotice.error(error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handlePaste = async () => {
-    try {
-      const content = await readText()
-      if (content) setUrl(content.trim())
-    } catch (error) {
-      showNotice.error(error)
-    }
-  }
 
   const handleUpdateAll = async () => {
     const targets = profileItems
@@ -275,47 +333,7 @@ export const Profiles = () => {
         actions={headerActions}
       />
 
-      <div className="import-bar">
-        <div className="input-icon-wrap">
-          <Icon name="plus" />
-          <input
-            type="text"
-            className="text-input mono"
-            value={url}
-            placeholder={text.importUrlPlaceholder}
-            aria-label={text.importAction}
-            onChange={(event) => setUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-              event.preventDefault()
-              void handleImport()
-            }}
-          />
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => void handlePaste()}
-        >
-          {text.pasteAction}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-primary${loading ? ' is-loading' : ''}`}
-          disabled={!url.trim() || loading}
-          onClick={() => void handleImport()}
-        >
-          {loading ? text.loading : text.importAction}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => open({ kind: 'runtime' })}
-        >
-          <Icon name="file" />
-          {text.runtimePreview}
-        </button>
-      </div>
+      <WpProfileImportBar onEnhance={enhance} onPreviewRuntime={openRuntime} />
 
       {activeItem ? (
         <section className="current-hero" aria-labelledby="wp-current-profile">
@@ -375,7 +393,7 @@ export const Profiles = () => {
                   type="button"
                   className="btn btn-secondary btn-sm"
                   style={{ minInlineSize: 84 }}
-                  disabled={updatingIds.includes(activeItem.uid ?? '')}
+                  disabled={updatingSet.has(activeItem.uid ?? '')}
                   onClick={() => {
                     if (activeItem.uid) void updateOne(activeItem.uid, true)
                   }}
@@ -478,7 +496,7 @@ export const Profiles = () => {
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      disabled={updatingIds.includes(item.uid ?? '')}
+                      disabled={updatingSet.has(item.uid ?? '')}
                       onClick={() => {
                         if (item.uid) void updateOne(item.uid, true)
                       }}

@@ -1,28 +1,36 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { closeAllConnections, closeConnection } from 'tauri-plugin-mihomo-api'
 
 import {
   formatConnectionChains,
   getConnectionProcess,
   getConnectionRule,
-  getConnectionStartTime,
 } from '@/components/connection/connection-row-view'
 import type { ConnectionRuleTarget } from '@/components/connection/use-connection-rule'
 import { useConnectionData } from '@/hooks/use-connection-data'
-import { useVisibility } from '@/hooks/use-visibility'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import {
   classifyConnectionOutbound,
   connectionHost,
+  parseTimestampMs,
 } from '@/skins/shared/connection-summary'
 import { formatBytes, formatSpeed } from '@/skins/shared/format'
 import {
-  SkinConnectionRuleButton,
   SkinConnectionRule,
+  SkinConnectionRuleButton,
 } from '@/skins/shared/skin-connection-rule'
+import { useSecondClock } from '@/skins/shared/use-second-clock'
+import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
 
 import { useWpText } from './i18n'
 import { EmptyState, Icon, Modal, PageHeader, Segmented } from './primitives'
@@ -36,34 +44,137 @@ type PolicyFilter = 'all' | 'proxy' | 'direct'
 type ConnTab = 'active' | 'closed'
 
 const durationText = (
-  connection: IConnectionsItem,
+  startIso: string,
   now: number,
-  text: ReturnType<typeof useWpText>,
+  secondsUnit: string,
   showElapsed: boolean,
 ) => {
   if (!showElapsed) return '--'
-  const start = getConnectionStartTime(connection)
+  const start = parseTimestampMs(startIso)
   if (!start) return '--'
   const seconds = Math.max(Math.floor((now - start) / 1000), 0)
   const minutes = Math.floor(seconds / 60)
   if (minutes > 0) return `${minutes}m ${seconds % 60}s`
-  return `${seconds}${text.secondsUnit}`
+  return `${seconds}${secondsUnit}`
 }
+
+const ElapsedDuration = memo(
+  ({
+    start,
+    active,
+    secondsUnit,
+  }: {
+    start: string
+    active: boolean
+    secondsUnit: string
+  }) => {
+    const pageVisible = useSkinPageVisible()
+    const now = useSecondClock(active && pageVisible)
+    return <>{durationText(start, now, secondsUnit, active)}</>
+  },
+)
 
 const compareText = (left: string, right: string) =>
   left.localeCompare(right, undefined, { numeric: true })
+
+const ConnectionTableRow = memo(
+  ({
+    connection,
+    isSelected,
+    isClosedTab,
+    secondsUnit,
+    statusLabel,
+    onSelect,
+  }: {
+    connection: IConnectionsItem
+    isSelected: boolean
+    isClosedTab: boolean
+    secondsUnit: string
+    statusLabel: string
+    onSelect: (id: string) => void
+  }) => {
+    const host = connectionHost(connection)
+    const isUdp = (connection.metadata.network ?? '').toLowerCase() === 'udp'
+    return (
+      <tr
+        className={isSelected ? 'is-selected' : undefined}
+        onClick={() => onSelect(connection.id)}
+      >
+        <th scope="row">
+          <button
+            type="button"
+            className="text-btn"
+            style={{
+              color: 'var(--text-primary)',
+              fontWeight: 500,
+              fontSize: 13,
+              maxInlineSize: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+            onClick={(event) => {
+              event.stopPropagation()
+              onSelect(connection.id)
+            }}
+          >
+            {host || '--'}
+          </button>
+        </th>
+        <td style={{ color: 'var(--text-label)' }}>
+          {formatConnectionChains(connection.chains ?? []) || '--'}
+        </td>
+        <td>
+          <span className={isUdp ? 'tag tag-cyan' : 'tag tag-neutral'}>
+            {isUdp ? 'UDP' : 'TCP'}
+          </span>
+        </td>
+        <td className="num" style={{ color: 'var(--text-label)' }}>
+          {formatBytes(connection.upload ?? 0)}
+        </td>
+        <td className="num" style={{ fontWeight: 500 }}>
+          {formatBytes(connection.download ?? 0)}
+        </td>
+        <td className="num" style={{ color: 'var(--text-label)' }}>
+          <ElapsedDuration
+            start={connection.start}
+            active={!isClosedTab}
+            secondsUnit={secondsUnit}
+          />
+        </td>
+        <td>
+          <span
+            className={`status-dot-label ${isClosedTab ? 'text-muted' : 'text-green'}`}
+          >
+            <span className={`dot ${isClosedTab ? 'dot-gray' : 'dot-green'}`} />
+            {statusLabel}
+          </span>
+        </td>
+        <td
+          style={{
+            textAlign: 'center',
+            color: 'var(--text-label)',
+            paddingInline: 4,
+          }}
+        >
+          <Icon name="chevron-right" />
+        </td>
+      </tr>
+    )
+  },
+)
 
 export const Connections = () => {
   const [ruleTarget, setRuleTarget] = useState<ConnectionRuleTarget | null>(
     null,
   )
   const text = useWpText()
-  const pageVisible = useVisibility()
+  const pageVisible = useSkinPageVisible()
   const [paused, setPaused] = useState(false)
   const [tab, setTab] = useState<ConnTab>('active')
   const [proto, setProto] = useState<ProtoFilter>('all')
   const [policy, setPolicy] = useState<PolicyFilter>('all')
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [sortKey, setSortKey] = useState<SortKey>('duration')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -84,17 +195,9 @@ export const Connections = () => {
     [connectionData],
   )
   const source = tab === 'active' ? activeList : closedList
-  const [now, setNow] = useState(() => Date.now())
-  const tickEnabled = pageVisible && tab === 'active'
-
-  useEffect(() => {
-    if (!tickEnabled) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [tickEnabled])
 
   const rows = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
+    const keyword = deferredQuery.trim().toLowerCase()
     const filtered = source.filter((connection) => {
       const network = (connection.metadata.network ?? '').toLowerCase()
       if (proto !== 'all' && network !== proto) return false
@@ -106,17 +209,14 @@ export const Connections = () => {
       }
       if (!keyword) return true
       const host = connectionHost(connection).toLowerCase()
+      if (host.includes(keyword)) return true
       const ip = (connection.metadata.destinationIP ?? '').toLowerCase()
+      if (ip.includes(keyword)) return true
       const process = getConnectionProcess(connection).toLowerCase()
+      if (process.includes(keyword)) return true
       const chains = (connection.chains ?? []).join(' ').toLowerCase()
-      const rule = getConnectionRule(connection).toLowerCase()
-      return (
-        host.includes(keyword) ||
-        ip.includes(keyword) ||
-        process.includes(keyword) ||
-        chains.includes(keyword) ||
-        rule.includes(keyword)
-      )
+      if (chains.includes(keyword)) return true
+      return getConnectionRule(connection).toLowerCase().includes(keyword)
     })
 
     const direction = sortDir === 'asc' ? 1 : -1
@@ -137,22 +237,18 @@ export const Connections = () => {
       if (sortKey === 'down') {
         return (left.download ?? 0) - (right.download ?? 0)
       }
-      if (tab === 'closed') {
-        return getConnectionStartTime(left) - getConnectionStartTime(right)
-      }
-      const leftElapsed = now - getConnectionStartTime(left)
-      const rightElapsed = now - getConnectionStartTime(right)
-      return leftElapsed - rightElapsed
+      const leftStart = parseTimestampMs(left.start)
+      const rightStart = parseTimestampMs(right.start)
+      return tab === 'closed' ? leftStart - rightStart : rightStart - leftStart
     }
-    return [...filtered].sort((left, right) => compare(left, right) * direction)
-  }, [now, policy, proto, query, sortDir, sortKey, source, tab])
+    return filtered.sort((left, right) => compare(left, right) * direction)
+  }, [deferredQuery, policy, proto, sortDir, sortKey, source, tab])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    measureElement: (element) => element.getBoundingClientRect().height,
-    overscan: 12,
+    overscan: 10,
   })
   const virtualRows = virtualizer.getVirtualItems()
   const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0
@@ -253,6 +349,8 @@ export const Connections = () => {
       </button>
     </th>
   )
+
+  const rowStatusLabel = selectedClosed ? text.statusClosed : text.statusActive
 
   return (
     <div className="content page-content-fill" style={{ paddingTop: 22 }}>
@@ -403,95 +501,16 @@ export const Connections = () => {
                   ) : null}
                   {virtualRows.map((virtualRow) => {
                     const connection = rows[virtualRow.index]
-                    const host = connectionHost(connection)
-                    const isSelected = connection.id === selectedId
-                    const isUdp =
-                      (connection.metadata.network ?? '').toLowerCase() ===
-                      'udp'
-                    const isClosedTab = tab === 'closed'
                     return (
-                      <tr
+                      <ConnectionTableRow
                         key={connection.id}
-                        className={isSelected ? 'is-selected' : undefined}
-                        data-index={virtualRow.index}
-                        ref={virtualizer.measureElement}
-                        onClick={() => setSelectedId(connection.id)}
-                      >
-                        <th scope="row">
-                          <button
-                            type="button"
-                            className="text-btn"
-                            style={{
-                              color: 'var(--text-primary)',
-                              fontWeight: 500,
-                              fontSize: 13,
-                              maxInlineSize: '100%',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              setSelectedId(connection.id)
-                            }}
-                          >
-                            {host || '--'}
-                          </button>
-                        </th>
-                        <td style={{ color: 'var(--text-label)' }}>
-                          {formatConnectionChains(connection.chains ?? []) ||
-                            '--'}
-                        </td>
-                        <td>
-                          <span
-                            className={
-                              isUdp ? 'tag tag-cyan' : 'tag tag-neutral'
-                            }
-                          >
-                            {isUdp ? 'UDP' : 'TCP'}
-                          </span>
-                        </td>
-                        <td
-                          className="num"
-                          style={{ color: 'var(--text-label)' }}
-                        >
-                          {formatBytes(connection.upload ?? 0)}
-                        </td>
-                        <td className="num" style={{ fontWeight: 500 }}>
-                          {formatBytes(connection.download ?? 0)}
-                        </td>
-                        <td
-                          className="num"
-                          style={{ color: 'var(--text-label)' }}
-                        >
-                          {durationText(
-                            connection,
-                            now,
-                            text,
-                            tab === 'active',
-                          )}
-                        </td>
-                        <td>
-                          <span
-                            className={`status-dot-label ${isClosedTab ? 'text-muted' : 'text-green'}`}
-                          >
-                            <span
-                              className={`dot ${isClosedTab ? 'dot-gray' : 'dot-green'}`}
-                            />
-                            {isClosedTab
-                              ? text.statusClosed
-                              : text.statusActive}
-                          </span>
-                        </td>
-                        <td
-                          style={{
-                            textAlign: 'center',
-                            color: 'var(--text-label)',
-                            paddingInline: 4,
-                          }}
-                        >
-                          <Icon name="chevron-right" />
-                        </td>
-                      </tr>
+                        connection={connection}
+                        isSelected={connection.id === selectedId}
+                        isClosedTab={selectedClosed}
+                        secondsUnit={text.secondsUnit}
+                        statusLabel={rowStatusLabel}
+                        onSelect={setSelectedId}
+                      />
                     )
                   })}
                   {paddingBottom > 0 ? (
@@ -622,7 +641,13 @@ export const Connections = () => {
                 </div>
                 <div>
                   <dt>{text.connDuration}</dt>
-                  <dd>{durationText(selected, now, text, !selectedClosed)}</dd>
+                  <dd>
+                    <ElapsedDuration
+                      start={selected.start}
+                      active={!selectedClosed}
+                      secondsUnit={text.secondsUnit}
+                    />
+                  </dd>
                 </div>
               </dl>
               <div className="insp-actions">

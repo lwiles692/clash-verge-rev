@@ -12,25 +12,47 @@ import type { SkinBundle, SkinPageKey, SkinShellProps } from './shared/types'
 
 export type SkinPresetKey = Exclude<SkinUiPreset, 'classic'>
 
-const loadBundle = async (preset: SkinPresetKey): Promise<SkinBundle> => {
-  const module =
-    preset === 'warm-paper'
-      ? await import('./warm-paper')
-      : await import('./cool-slate')
-  return {
-    Shell: module.Shell,
-    pages: {
-      home: module.Home,
-      proxies: module.Proxies,
-      profiles: module.Profiles,
-      connections: module.Connections,
-      rules: module.Rules,
-      logs: module.Logs,
-      unlock: module.Unlock,
-      settings: module.Settings,
-    },
-  }
+const loadedBundles = new Map<SkinPresetKey, SkinBundle>()
+const inflightBundles = new Map<SkinPresetKey, Promise<SkinBundle>>()
+
+const loadBundle = (preset: SkinPresetKey): Promise<SkinBundle> => {
+  const cached = loadedBundles.get(preset)
+  if (cached) return Promise.resolve(cached)
+
+  const existing = inflightBundles.get(preset)
+  if (existing) return existing
+
+  const promise = (
+    preset === 'warm-paper' ? import('./warm-paper') : import('./cool-slate')
+  ).then((module) => {
+    const bundle: SkinBundle = {
+      Shell: module.Shell,
+      pages: {
+        home: module.Home,
+        proxies: module.Proxies,
+        profiles: module.Profiles,
+        connections: module.Connections,
+        rules: module.Rules,
+        logs: module.Logs,
+        unlock: module.Unlock,
+        settings: module.Settings,
+      },
+    }
+    loadedBundles.set(preset, bundle)
+    inflightBundles.delete(preset)
+    return bundle
+  })
+
+  inflightBundles.set(preset, promise)
+  return promise
 }
+
+export const preloadSkinBundle = (preset: SkinPresetKey): Promise<void> =>
+  loadBundle(preset).then(() => undefined)
+
+export const getLoadedSkinShell = (
+  preset: SkinPresetKey,
+): ComponentType<SkinShellProps> | undefined => loadedBundles.get(preset)?.Shell
 
 const lazyShell = (preset: SkinPresetKey) =>
   lazy(async () => ({ default: (await loadBundle(preset)).Shell }))
@@ -78,9 +100,14 @@ export const SkinPage = ({
 }: {
   page: SkinPageKey
   preset: SkinPresetKey
-}) =>
-  createElement(
+}) => {
+  const loaded = loadedBundles.get(preset)
+  if (loaded) {
+    return createElement(loaded.pages[page])
+  }
+  return createElement(
     Suspense,
     { fallback: null },
     createElement(skinPages[preset][page]),
   )
+}

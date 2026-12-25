@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 
 import { useProfiles } from '@/hooks/use-profiles'
+import type { UnlockItem } from '@/services/cmds'
 import {
   unlockName,
   unlockRegion,
@@ -28,6 +29,68 @@ const TONE_CLASS: Record<UnlockTone, string> = {
   pending: 'cs-neutral',
 }
 
+const UnlockCard = memo(
+  ({
+    item,
+    zh,
+    checking,
+    isCheckingAll,
+    onRecheck,
+  }: {
+    item: UnlockItem
+    zh: boolean
+    checking: boolean
+    isCheckingAll: boolean
+    onRecheck: (name: string) => void
+  }) => {
+    const tone = unlockTone(item.status)
+    const name = unlockName(item.name, zh)
+    return (
+      <div className="cs-unlock-card">
+        <div className="cs-uc-top">
+          <div className="cs-uc-brand">
+            <span className="cs-uc-mark">{initialsOf(name)}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="cs-uc-name" title={name}>
+                {name}
+              </div>
+              <div className="cs-uc-cat">
+                {item.check_time
+                  ? formatClockTime(item.check_time)
+                  : zh
+                    ? '尚未检测'
+                    : 'Not checked'}
+              </div>
+            </div>
+          </div>
+          <span className="cs-region-code">
+            {item.region ? unlockRegion(item.region, zh) : '--'}
+          </span>
+        </div>
+        <div className="cs-uc-bottom">
+          <span
+            className={`cs-status-badge ${checking ? 'cs-neutral cs-testing' : TONE_CLASS[tone]}`}
+          >
+            {checking
+              ? zh
+                ? '检测中...'
+                : 'Checking...'
+              : unlockStatusLabel(item.status, zh)}
+          </span>
+          <button
+            type="button"
+            className="cs-retest-btn"
+            disabled={checking || isCheckingAll}
+            onClick={() => onRecheck(item.name)}
+          >
+            {zh ? '重测' : 'Retest'}
+          </button>
+        </div>
+      </div>
+    )
+  },
+)
+
 export const Unlock = () => {
   const text = useSurgeText()
   const zh = useSurgeChinese()
@@ -40,6 +103,13 @@ export const Unlock = () => {
     checkSingleMedia,
   } = useSkinUnlock()
   const [filter, setFilter] = useState<StatusFilter>('all')
+  const loadingSet = useMemo(() => new Set(loadingItems), [loadingItems])
+  const handleRecheck = useCallback(
+    (name: string) => {
+      void checkSingleMedia(name)
+    },
+    [checkSingleMedia],
+  )
 
   const counts = useMemo(() => {
     const result: Record<UnlockTone, number> = {
@@ -199,52 +269,16 @@ export const Unlock = () => {
 
         {visibleItems.length > 0 ? (
           <div className="cs-unlock-grid">
-            {visibleItems.map((item) => {
-              const tone = unlockTone(item.status)
-              const name = unlockName(item.name, zh)
-              const checking = loadingItems.includes(item.name)
-              return (
-                <div key={item.name} className="cs-unlock-card">
-                  <div className="cs-uc-top">
-                    <div className="cs-uc-brand">
-                      <span className="cs-uc-mark">{initialsOf(name)}</span>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="cs-uc-name" title={name}>
-                          {name}
-                        </div>
-                        <div className="cs-uc-cat">
-                          {item.check_time
-                            ? formatClockTime(item.check_time)
-                            : text('尚未检测', 'Not checked')}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="cs-region-code">
-                      {item.region ? unlockRegion(item.region, zh) : '--'}
-                    </span>
-                  </div>
-                  <div className="cs-uc-bottom">
-                    <span
-                      className={`cs-status-badge ${checking ? 'cs-neutral cs-testing' : TONE_CLASS[tone]}`}
-                    >
-                      {checking
-                        ? text('检测中...', 'Checking...')
-                        : unlockStatusLabel(item.status, zh)}
-                    </span>
-                    <button
-                      type="button"
-                      className="cs-retest-btn"
-                      disabled={checking || isCheckingAll}
-                      onClick={() => {
-                        void checkSingleMedia(item.name)
-                      }}
-                    >
-                      {text('重测', 'Retest')}
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+            {visibleItems.map((item) => (
+              <UnlockCard
+                key={item.name}
+                item={item}
+                zh={zh}
+                checking={loadingSet.has(item.name)}
+                isCheckingAll={isCheckingAll}
+                onRecheck={handleRecheck}
+              />
+            ))}
           </div>
         ) : (
           <div className="cs-panel">

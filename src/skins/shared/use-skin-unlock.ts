@@ -53,13 +53,33 @@ const dedupeUnlockItems = (items: UnlockItem[]) => {
   return Array.from(map.values())
 }
 
+let cachedUnlockItems: UnlockItem[] | null = null
+
+const readStoredUnlockItems = (): UnlockItem[] => {
+  if (cachedUnlockItems) return cachedUnlockItems
+  try {
+    const itemsJson = localStorage.getItem(UNLOCK_RESULTS_STORAGE_KEY)
+    if (itemsJson) {
+      const parsed = dedupeUnlockItems(JSON.parse(itemsJson) as UnlockItem[])
+      cachedUnlockItems = parsed.sort((a, b) => a.name.localeCompare(b.name))
+      return cachedUnlockItems
+    }
+  } catch (err) {
+    console.error('Failed to load results from storage:', err)
+  }
+  return []
+}
+
 export const useSkinUnlock = () => {
-  const [unlockItems, setUnlockItems] = useState<UnlockItem[]>([])
-  const unlockItemsRef = useRef<UnlockItem[]>([])
+  const [unlockItems, setUnlockItems] = useState<UnlockItem[]>(
+    readStoredUnlockItems,
+  )
+  const unlockItemsRef = useRef<UnlockItem[]>(unlockItems)
   const [isCheckingAll, setIsCheckingAll] = useState(false)
   const [loadingItems, setLoadingItems] = useState<string[]>([])
 
   const saveResultsToStorage = (items: UnlockItem[]) => {
+    cachedUnlockItems = items
     try {
       localStorage.setItem(UNLOCK_RESULTS_STORAGE_KEY, JSON.stringify(items))
     } catch (err) {
@@ -68,20 +88,13 @@ export const useSkinUnlock = () => {
   }
 
   const applyItems = useCallback((items: UnlockItem[]) => {
+    cachedUnlockItems = items
     unlockItemsRef.current = items
     setUnlockItems(items)
   }, [])
 
   useEffect(() => {
-    let storedItems: UnlockItem[] = []
-    try {
-      const itemsJson = localStorage.getItem(UNLOCK_RESULTS_STORAGE_KEY)
-      if (itemsJson) {
-        storedItems = dedupeUnlockItems(JSON.parse(itemsJson) as UnlockItem[])
-      }
-    } catch (err) {
-      console.error('Failed to load results from storage:', err)
-    }
+    const storedItems = readStoredUnlockItems()
 
     void (async () => {
       try {
@@ -130,27 +143,30 @@ export const useSkinUnlock = () => {
     }
   })
 
-  const checkSingleMedia = async (name: string) => {
-    setLoadingItems((items) => [...items, name])
-    try {
-      const result = await checkMediaUnlockItem(name)
-      const updatedItems = unlockItemsRef.current.map((item) =>
-        item.name === name ? result : item,
-      )
+  const checkSingleMedia = useCallback(
+    async (name: string) => {
+      setLoadingItems((items) => [...items, name])
+      try {
+        const result = await checkMediaUnlockItem(name)
+        const updatedItems = unlockItemsRef.current.map((item) =>
+          item.name === name ? result : item,
+        )
 
-      applyItems(updatedItems)
-      saveResultsToStorage(updatedItems)
-    } catch (err: any) {
-      showNotice.error(
-        'tests.unlock.page.messages.detectionFailedWithName',
-        { name },
-        err,
-      )
-      console.error(`Failed to check ${name}:`, err)
-    } finally {
-      setLoadingItems((items) => items.filter((item) => item !== name))
-    }
-  }
+        applyItems(updatedItems)
+        saveResultsToStorage(updatedItems)
+      } catch (err: any) {
+        showNotice.error(
+          'tests.unlock.page.messages.detectionFailedWithName',
+          { name },
+          err,
+        )
+        console.error(`Failed to check ${name}:`, err)
+      } finally {
+        setLoadingItems((items) => items.filter((item) => item !== name))
+      }
+    },
+    [applyItems],
+  )
 
   return {
     unlockItems,
