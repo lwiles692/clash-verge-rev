@@ -248,7 +248,14 @@ export function SkinEditorDialog({
       okBtn={t('shared.actions.save')}
       cancelBtn={t('shared.actions.cancel')}
       loading={saving}
-      contentSx={{ width: 640, maxWidth: '90vw', maxHeight: '68vh', pb: 1 }}
+      maxWidth="md"
+      contentSx={{
+        width: 'min(640px, 90vw)',
+        maxWidth: '100%',
+        maxHeight: '68vh',
+        pb: 1,
+        boxSizing: 'border-box',
+      }}
       onClose={handleClose}
       onCancel={handleClose}
       onOk={handleSave}

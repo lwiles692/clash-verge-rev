@@ -7,13 +7,14 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { VirtualList, type VirtualListHandle } from '@/components/base'
 import { ProviderButton } from '@/components/proxy/provider-button'
 import { ProxyChainButton } from '@/components/proxy/proxy-chain-button'
 import { ProxyGroups } from '@/components/proxy/proxy-groups'
 import { useProfiles } from '@/hooks/use-profiles'
-import { groupTypeZh } from '@/skins/shared/labels'
+import { groupTypeLabel } from '@/skins/shared/labels'
 import {
   isTestableMember,
   selectableGroup,
@@ -35,7 +36,6 @@ import {
 import { compareByDelay } from '@/utils/delay'
 
 import { CsIcon } from './icons'
-import { useSurgeChinese, useSurgeText } from './text'
 import {
   LatencyPill,
   ModeSegmented,
@@ -94,7 +94,6 @@ const PolicyGroupCard = memo(
     timeout,
     testing,
     open,
-    zh,
     onToggleMenu,
   }: {
     name: string
@@ -104,31 +103,28 @@ const PolicyGroupCard = memo(
     timeout: number
     testing: boolean
     open: boolean
-    zh: boolean
     onToggleMenu: (groupName: string, anchor: HTMLButtonElement) => void
-  }) => (
-    <button
-      type="button"
-      aria-haspopup="menu"
-      aria-expanded={open}
-      className={'cs-node-card cs-policy-card' + (open ? ' cs-selected' : '')}
-      onClick={(event) => onToggleMenu(name, event.currentTarget)}
-    >
-      <span className="cs-card-kicker">
-        {zh ? groupTypeZh(type) : type}
-        <LatencyPill
-          delayMs={delayMs}
-          timeout={timeout}
-          testing={testing}
-          zh={zh}
-        />
-      </span>
-      <strong title={name}>{name}</strong>
-      <span className="cs-group-current" title={now}>
-        {now || '—'}
-      </span>
-    </button>
-  ),
+  }) => {
+    const { t } = useTranslation()
+    return (
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={'cs-node-card cs-policy-card' + (open ? ' cs-selected' : '')}
+        onClick={(event) => onToggleMenu(name, event.currentTarget)}
+      >
+        <span className="cs-card-kicker">
+          {groupTypeLabel(type, t)}
+          <LatencyPill delayMs={delayMs} timeout={timeout} testing={testing} />
+        </span>
+        <strong title={name}>{name}</strong>
+        <span className="cs-group-current" title={now}>
+          {now || '—'}
+        </span>
+      </button>
+    )
+  },
 )
 
 const ProxyNodeCard = memo(
@@ -140,7 +136,6 @@ const ProxyNodeCard = memo(
     testing,
     delayMs,
     timeout,
-    zh,
     globalName,
     globalFixed,
     onSelect,
@@ -153,7 +148,6 @@ const ProxyNodeCard = memo(
     testing: boolean
     delayMs: number
     timeout: number
-    zh: boolean
     globalName?: string
     globalFixed?: string
     onSelect: (groupName: string, proxyName: string, fixed?: string) => void
@@ -187,7 +181,6 @@ const ProxyNodeCard = memo(
           delayMs={delayMs}
           timeout={timeout}
           testing={testing}
-          zh={zh}
           onTest={canSelect && !testing ? handleTest : undefined}
         />
       </div>
@@ -203,7 +196,6 @@ const PolicyGroupMenu = ({
   groupMenu,
   testingAll,
   timeout,
-  zh,
   delayOf,
   isGroupTesting,
   isNodeTesting,
@@ -215,7 +207,6 @@ const PolicyGroupMenu = ({
   groupMenu: SkinProxyGroup
   testingAll: boolean
   timeout: number
-  zh: boolean
   delayOf: (name: string, member: ResolvedProxyMember) => number
   isGroupTesting: (name: string) => boolean
   isNodeTesting: (name: string, member: ResolvedProxyMember) => boolean
@@ -223,7 +214,7 @@ const PolicyGroupMenu = ({
   onSelectNode: (groupName: string, proxyName: string, fixed?: string) => void
   onClose: () => void
 }) => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   const listRef = useRef<VirtualListHandle>(null)
   const { group, members } = groupMenu
   const groupSelectable = selectableGroup(group.type)
@@ -271,7 +262,6 @@ const PolicyGroupMenu = ({
           delayMs={delayOf(group.name, member)}
           timeout={timeout}
           testing={groupTesting || isNodeTesting(group.name, member)}
-          zh={zh}
         />
       </button>
     )
@@ -287,9 +277,7 @@ const PolicyGroupMenu = ({
         onClick={() => onTestGroup(menu.name)}
       >
         <CsIcon name="bolt" size={14} />
-        {groupTesting
-          ? text('测速中...', 'Testing...')
-          : text('延迟测试', 'Latency test')}
+        {groupTesting ? t('skin.common.testing') : t('skin.common.latencyTest')}
       </button>
       <hr />
       {virtualized ? (
@@ -314,8 +302,7 @@ const PolicyGroupMenu = ({
 }
 
 const ProxiesView = () => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
+  const { t } = useTranslation()
   const workspaceRef = useRef<HTMLDivElement>(null)
   const {
     groups,
@@ -477,11 +464,11 @@ const ProxiesView = () => {
   return (
     <div className="cs-page-fill cs-proxies-page">
       <SurgeTopbar
-        title={text('代理策略', 'Proxies')}
-        meta={text(
-          `${groups.length} 个策略组 · ${nodes.length} 个节点`,
-          `${groups.length} groups · ${nodes.length} nodes`,
-        )}
+        title={t('skin.nav.proxies')}
+        meta={t('skin.common.proxiesSummary', {
+          groups: groups.length,
+          nodes: nodes.length,
+        })}
       >
         <ModeSegmented />
         <ProviderButton />
@@ -492,7 +479,7 @@ const ProxiesView = () => {
           onClick={() => applyChainMode(!chainMode)}
         >
           <CsIcon name="link" size={13} />
-          {text('链式代理', 'Chain mode')}
+          {t('skin.coolSlate.chainMode')}
         </button>
         <span className="cs-topbar-divider" />
         <TopbarToggles />
@@ -503,7 +490,7 @@ const ProxiesView = () => {
             <div className="cs-chain-banner">
               <div className="cs-chain-flow">
                 <span className="cs-status-badge cs-accent">
-                  {text('链式代理模式', 'Chain proxy mode')}
+                  {t('skin.coolSlate.chainProxyMode')}
                 </span>
                 <ProxyChainButton
                   key={current?.uid}
@@ -518,7 +505,7 @@ const ProxiesView = () => {
                 className="cs-ghost-btn"
                 onClick={() => applyChainMode(false)}
               >
-                {text('退出链式模式', 'Exit chain mode')}
+                {t('skin.coolSlate.exitChainMode')}
               </button>
             </div>
             <div className="cs-panel" style={{ height: 560 }}>
@@ -536,7 +523,7 @@ const ProxiesView = () => {
           <>
             <section className="cs-proxy-section">
               <h2 className="cs-panel-title">
-                {text('策略组', 'Policy groups')}
+                {t('skin.coolSlate.policyGroups')}
                 <span className="cs-panel-meta">{groups.length}</span>
               </h2>
               <div className="cs-node-grid">
@@ -556,7 +543,6 @@ const ProxiesView = () => {
                         isNodeTesting(group.name, selectedMember))
                     }
                     open={menu?.name === group.name}
-                    zh={zh}
                     onToggleMenu={handleToggleGroupMenu}
                   />
                 ))}
@@ -567,7 +553,6 @@ const ProxiesView = () => {
                   groupMenu={groupMenu}
                   testingAll={testingAll}
                   timeout={timeout}
-                  zh={zh}
                   delayOf={delayOf}
                   isGroupTesting={isGroupTesting}
                   isNodeTesting={isNodeTesting}
@@ -582,16 +567,13 @@ const ProxiesView = () => {
             <section className="cs-proxy-section">
               <div className="cs-node-toolbar">
                 <h2 className="cs-panel-title">
-                  {text('代理', 'Proxies')}
+                  {t('skin.nav.proxies')}
                   <span className="cs-panel-meta">{visible.length}</span>
                 </h2>
                 <SearchInput
                   value={query}
                   onChange={setQuery}
-                  placeholder={text(
-                    '搜索节点或协议',
-                    'Search nodes or protocols',
-                  )}
+                  placeholder={t('skin.coolSlate.searchNodes')}
                 />
                 <div className="cs-segmented">
                   {(['default', 'delay', 'name'] as const).map((key) => (
@@ -605,10 +587,10 @@ const ProxiesView = () => {
                       onClick={() => setSort(key)}
                     >
                       {key === 'default'
-                        ? text('默认', 'Default')
+                        ? t('skin.coolSlate.default')
                         : key === 'delay'
-                          ? text('延迟', 'Latency')
-                          : text('名称', 'Name')}
+                          ? t('skin.coolSlate.latency')
+                          : t('skin.common.name')}
                     </button>
                   ))}
                 </div>
@@ -620,8 +602,8 @@ const ProxiesView = () => {
                 >
                   <CsIcon name="bolt" size={13} />
                   {testingAll
-                    ? text('测速中...', 'Testing...')
-                    : text('测试全部', 'Test all')}
+                    ? t('skin.common.testing')
+                    : t('skin.coolSlate.testAll')}
                 </button>
               </div>
               {visible.length > 0 ? (
@@ -652,7 +634,6 @@ const ProxiesView = () => {
                         testing={testing}
                         delayMs={delayOf(groupName, member)}
                         timeout={timeout}
-                        zh={zh}
                         globalName={global?.name}
                         globalFixed={global?.fixed}
                         onSelect={selectNode}
@@ -662,9 +643,7 @@ const ProxiesView = () => {
                   }}
                 />
               ) : (
-                <div className="cs-empty">
-                  {text('没有匹配的节点', 'No matching nodes')}
-                </div>
+                <div className="cs-empty">{t('skin.common.noNodeMatch')}</div>
               )}
             </section>
           </>
@@ -673,18 +652,10 @@ const ProxiesView = () => {
             <div className="cs-empty">
               <span className="cs-empty-title">
                 {currentMode === 'direct'
-                  ? text(
-                      '当前为直连模式，策略组暂不生效',
-                      'Direct mode bypasses policy groups',
-                    )
-                  : text('暂未获取到策略组', 'No policy groups loaded yet')}
+                  ? t('skin.coolSlate.directModeHint3')
+                  : t('skin.coolSlate.noGroupsLoaded')}
               </span>
-              <span>
-                {text(
-                  '切换到规则或全局模式后即可管理节点',
-                  'Switch to rule or global mode to manage nodes',
-                )}
-              </span>
+              <span>{t('skin.coolSlate.directModeHint2')}</span>
             </div>
           </div>
         )}

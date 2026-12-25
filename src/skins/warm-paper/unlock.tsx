@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import type { UnlockItem } from '@/services/cmds'
 import {
@@ -8,7 +9,7 @@ import {
 } from '@/skins/shared/labels'
 import { useSkinUnlock } from '@/skins/shared/use-skin-unlock'
 
-import { useWpIsZh, useWpText } from './i18n'
+import { useWpText } from './i18n'
 import {
   EmptyState,
   Icon,
@@ -57,19 +58,18 @@ const TONE_DOT: Record<UnlockTone, string> = {
 const ServiceCard = memo(
   ({
     item,
-    zh,
     checking,
     isCheckingAll,
     text,
     onRecheck,
   }: {
     item: UnlockItem
-    zh: boolean
     checking: boolean
     isCheckingAll: boolean
     text: ReturnType<typeof useWpText>
     onRecheck: (name: string) => void
   }) => {
+    const { t } = useTranslation()
     const tone = classifyStatus(item.status)
     const label =
       tone === 'ok'
@@ -84,9 +84,7 @@ const ServiceCard = memo(
         ? text.unlockReachable
         : tone === 'pending'
           ? text.unlockNotChecked
-          : !zh && !/\p{Script=Han}/u.test(item.status)
-            ? item.status
-            : unlockStatusLabel(item.status, zh)
+          : unlockStatusLabel(item.status, t)
 
     return (
       <article className="service-card">
@@ -96,10 +94,10 @@ const ServiceCard = memo(
               <Icon name={serviceIcon(item.name)} />
             </div>
             <div>
-              <h2 className="service-title">{unlockName(item.name, zh)}</h2>
+              <h2 className="service-title">{unlockName(item.name, t)}</h2>
               <div className="service-cat">
                 {item.region
-                  ? `${text.unlockRegion} ${unlockRegion(item.region, zh)}`
+                  ? `${text.unlockRegion} ${unlockRegion(item.region, t)}`
                   : text.unlockNoRegion}
               </div>
             </div>
@@ -141,7 +139,7 @@ const ServiceCard = memo(
 
 export const Unlock = () => {
   const text = useWpText()
-  const zh = useWpIsZh()
+  const { t } = useTranslation()
   const {
     unlockItems,
     isCheckingAll,
@@ -259,23 +257,19 @@ export const Unlock = () => {
             >
               <span className="status-badge status-ok">
                 <span className="dot dot-green" />
-                {counts.ok}
-                {text.unlockCountOk}
+                {t('skin.common.unlockCountOk', { n: counts.ok })}
               </span>
               <span className="status-badge status-warn">
                 <span className="dot dot-amber" />
-                {counts.warn}
-                {text.unlockCountWarn}
+                {t('skin.common.unlockCountWarn', { n: counts.warn })}
               </span>
               <span className="status-badge status-danger">
                 <span className="dot dot-red" />
-                {counts.error}
-                {text.unlockCountError}
+                {t('skin.common.unlockCountError', { n: counts.error })}
               </span>
               <span className="status-badge status-neutral">
                 <span className="dot dot-gray" />
-                {counts.pending}
-                {text.unlockCountPending}
+                {t('skin.common.unlockCountPending', { n: counts.pending })}
               </span>
             </div>
           </div>
@@ -353,7 +347,6 @@ export const Unlock = () => {
             <ServiceCard
               key={item.name}
               item={item}
-              zh={zh}
               checking={loadingSet.has(item.name)}
               isCheckingAll={isCheckingAll}
               text={text}

@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import { useSystemState } from '@/hooks/use-system-state'
@@ -10,7 +11,6 @@ import { NativeModal, type ModalProps } from '@/skins/shared/native-modal'
 import { useOptimisticSystemProxy } from '@/skins/shared/use-optimistic-system-proxy'
 
 import { CsIcon } from './icons'
-import { useSurgeText } from './text'
 
 const TONE_CLASS: Record<LatencyTone, string> = {
   good: 'cs-lat-good',
@@ -28,18 +28,21 @@ export const LatencyPill = memo(
     delayMs,
     testing = false,
     timeout,
-    zh,
     onTest,
   }: {
     delayMs: number
     testing?: boolean
     timeout?: number
-    zh: boolean
     onTest?: () => void
   }) => {
+    const { t } = useTranslation()
     const value = testing ? -2 : delayMs
     const tone = getLatencyTone(value, timeout)
     const className = `cs-latency ${TONE_CLASS[tone]}${testing ? ' cs-testing' : ''}`
+    const labels = {
+      timeout: t('shared.labels.timeout'),
+      error: t('shared.feedback.errors.label'),
+    }
     if (onTest) {
       return (
         <button
@@ -52,14 +55,14 @@ export const LatencyPill = memo(
           }}
         >
           <span className="cs-lat-dot" />
-          {formatLatency(value, timeout, zh)}
+          {formatLatency(value, timeout, labels)}
         </button>
       )
     }
     return (
       <span className={className}>
         <span className="cs-lat-dot" />
-        {formatLatency(value, timeout, zh)}
+        {formatLatency(value, timeout, labels)}
       </span>
     )
   },
@@ -100,12 +103,12 @@ export const SurgeTopbar = ({
 )
 
 export const ModeSegmented = () => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   const { currentMode, isPending, onChangeMode } = useClashModeController()
   const modes = [
-    { key: 'rule', label: text('规则', 'Rule') },
-    { key: 'global', label: text('全局', 'Global') },
-    { key: 'direct', label: text('直连', 'Direct') },
+    { key: 'rule', label: t('home.components.clashMode.labels.rule') },
+    { key: 'global', label: t('home.components.clashMode.labels.global') },
+    { key: 'direct', label: t('home.components.clashMode.labels.direct') },
   ] as const
   return (
     <div className="cs-segmented">
@@ -127,7 +130,7 @@ export const ModeSegmented = () => {
 }
 
 export const TopbarToggles = () => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   const { enabled: systemProxyEnabled, toggleSystemProxy } =
     useOptimisticSystemProxy()
   const { isTunModeAvailable, runningMode } = useSystemState()
@@ -136,12 +139,7 @@ export const TopbarToggles = () => {
 
   const onToggleSystemProxy = () => {
     if (!systemProxyEnabled && runningMode === 'NotRunning') {
-      showNotice.info(
-        text(
-          '内核尚未运行，无法开启系统代理',
-          'The core is not running, system proxy cannot be enabled',
-        ),
-      )
+      showNotice.info(t('skin.coolSlate.sysProxyCoreStopped'))
       return
     }
     void toggleSystemProxy(!systemProxyEnabled).catch(notifyError)
@@ -149,12 +147,7 @@ export const TopbarToggles = () => {
 
   const onToggleTun = () => {
     if (!tunEnabled && !isTunModeAvailable) {
-      showNotice.info(
-        text(
-          'TUN 模式需要系统服务或管理员权限，请先在偏好设置中启用服务模式',
-          'TUN mode needs the system service or admin rights. Enable service mode in Settings first.',
-        ),
-      )
+      showNotice.info(t('skin.coolSlate.tunNeedsServiceDetail'))
       return
     }
     void patchVerge({ enable_tun_mode: !tunEnabled }).catch(notifyError)
@@ -167,7 +160,7 @@ export const TopbarToggles = () => {
         className={`cs-quick-toggle${systemProxyEnabled ? ' cs-on' : ''}`}
         onClick={onToggleSystemProxy}
       >
-        <span>{text('系统代理', 'System Proxy')}</span>
+        <span>{t('settings.sections.system.toggles.systemProxy')}</span>
         <span className="cs-switch-track" />
       </button>
       <button
@@ -175,7 +168,7 @@ export const TopbarToggles = () => {
         className={`cs-quick-toggle${tunEnabled ? ' cs-on' : ''}`}
         onClick={onToggleTun}
       >
-        <span>{text('TUN 增强', 'TUN Mode')}</span>
+        <span>{t('settings.sections.system.toggles.tunMode')}</span>
         <span className="cs-switch-track" />
       </button>
     </div>

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { rules } from '@/components/profile/rule-types'
 
-import { groupTypeZh } from './labels'
+import { groupTypeLabel } from './labels'
 import {
   parseProxyLines,
   type Entry,
@@ -18,8 +18,7 @@ function GroupFields({
   policies: string[]
   data: SequenceData
 }) {
-  const { t, i18n } = useTranslation()
-  const zh = i18n.language.startsWith('zh')
+  const { t } = useTranslation()
   return (
     <>
       <label className="skin-field">
@@ -28,7 +27,7 @@ function GroupFields({
           {['select', 'url-test', 'fallback', 'load-balance', 'relay'].map(
             (value) => (
               <option key={value} value={value}>
-                {zh ? groupTypeZh(value) : value}
+                {groupTypeLabel(value, t)}
               </option>
             ),
           )}
@@ -139,8 +138,7 @@ export function SequenceForm({
   existing: Set<string>
   onAdd: (side: 'prepend' | 'append', items: Entry[]) => void
 }) {
-  const { t, i18n } = useTranslation()
-  const zh = i18n.language.startsWith('zh')
+  const { t } = useTranslation()
   const [rule, setRule] = useState(rules[0])
   const ruleSetsId = useId()
   const [error, setError] = useState('')
@@ -201,12 +199,12 @@ export function SequenceForm({
       try {
         additions = parseProxyLines(field(form, 'uris'))
       } catch {
-        setError(zh ? '代理链接无效' : 'Invalid proxy URI')
+        setError(t('skin.helpers.invalidProxyUri'))
         return
       }
     }
     if (!additions.length) {
-      setError(zh ? '代理链接无效' : 'Invalid proxy URI')
+      setError(t('skin.helpers.invalidProxyUri'))
       return
     }
     onAdd(side, additions)

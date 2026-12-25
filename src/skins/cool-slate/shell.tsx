@@ -5,16 +5,19 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useClash } from '@/hooks/use-clash'
 import { useConnectionSummaryData } from '@/hooks/use-connection-data'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useTrafficData } from '@/hooks/use-traffic-data'
+import { useVerge } from '@/hooks/use-verge'
 import { useVisibility } from '@/hooks/use-visibility'
 import { navigationItems } from '@/pages/_navigation-meta'
 import { useProxiesData, useRulesData } from '@/providers/app-data-context'
 import { entry_lightweight_mode } from '@/services/cmds'
+import { showNotice } from '@/services/notice-service'
 import {
   getProfileSwitch,
   selectProfile,
@@ -24,14 +27,14 @@ import { formatBytes, formatSpeed } from '@/skins/shared/format'
 import { skinNodes } from '@/skins/shared/proxy-groups'
 import { SkinMenu } from '@/skins/shared/skin-menu'
 import type { SkinShellProps } from '@/skins/shared/types'
+import type { TranslationKey } from '@/types/generated/i18n-keys'
 
 import { CsIcon, type IconName } from './icons'
 import {
   formatCompactCount,
   formatRelativeSeconds,
+  initialsOf,
   profileQuota,
-  useSurgeChinese,
-  useSurgeText,
 } from './text'
 
 type BadgeKind = 'connections' | 'proxies' | 'rules'
@@ -40,90 +43,77 @@ interface NavItem {
   key: string
   path: string
   icon: IconName
-  zh: string
-  en: string
+  labelKey: TranslationKey
   badge?: BadgeKind
 }
 
 const NAV_SECTIONS: ReadonlyArray<{
-  zh: string
-  en: string
+  labelKey: TranslationKey
   items: ReadonlyArray<NavItem>
 }> = [
   {
-    zh: '监控',
-    en: 'Monitor',
+    labelKey: 'skin.coolSlate.navSection.monitor',
     items: [
       {
         key: 'home',
         path: navigationItems.home.path,
         icon: 'overview',
-        zh: '概览',
-        en: 'Overview',
+        labelKey: 'skin.nav.home',
       },
       {
         key: 'connections',
         path: navigationItems.connections.path,
         icon: 'connections',
-        zh: '活跃连接',
-        en: 'Connections',
+        labelKey: 'skin.nav.connections',
         badge: 'connections',
       },
       {
         key: 'logs',
         path: navigationItems.logs.path,
         icon: 'logs',
-        zh: '实时日志',
-        en: 'Logs',
+        labelKey: 'skin.nav.logs',
       },
     ],
   },
   {
-    zh: '策略与配置',
-    en: 'Policies & Profiles',
+    labelKey: 'skin.coolSlate.navSection.policies',
     items: [
       {
         key: 'proxies',
         path: navigationItems.proxies.path,
         icon: 'proxies',
-        zh: '代理策略',
-        en: 'Proxies',
+        labelKey: 'skin.nav.proxies',
         badge: 'proxies',
       },
       {
         key: 'profiles',
         path: navigationItems.profiles.path,
         icon: 'profiles',
-        zh: '订阅配置',
-        en: 'Profiles',
+        labelKey: 'skin.nav.profiles',
       },
       {
         key: 'rules',
         path: navigationItems.rules.path,
         icon: 'rules',
-        zh: '分流规则',
-        en: 'Rules',
+        labelKey: 'skin.nav.rules',
         badge: 'rules',
       },
     ],
   },
   {
-    zh: '工具',
-    en: 'Tools',
+    labelKey: 'skin.common.navGroupTools',
     items: [
       {
         key: 'unlock',
         path: navigationItems.unlock.path,
         icon: 'unlock',
-        zh: '流媒体解锁',
-        en: 'Unlock',
+        labelKey: 'skin.nav.unlock',
       },
       {
         key: 'settings',
         path: navigationItems.settings.path,
         icon: 'settings',
-        zh: '偏好设置',
-        en: 'Settings',
+        labelKey: 'skin.nav.settings',
       },
     ],
   },
@@ -162,29 +152,35 @@ const ShellNavItem = memo(
   ({
     item,
     active,
-    zh,
+    collapsed,
     onNavigate,
   }: {
     item: NavItem
     active: boolean
-    zh: boolean
+    collapsed: boolean
     onNavigate: (path: string) => void
-  }) => (
-    <button
-      type="button"
-      className={`cs-nav-item${active ? ' cs-active' : ''}`}
-      onClick={() => onNavigate(item.path)}
-    >
-      <CsIcon name={item.icon} />
-      {zh ? item.zh : item.en}
-      <NavBadge kind={item.badge} />
-    </button>
-  ),
+  }) => {
+    const { t } = useTranslation()
+    const label = t(item.labelKey)
+    return (
+      <button
+        type="button"
+        className={`cs-nav-item${active ? ' cs-active' : ''}`}
+        aria-current={active ? 'page' : undefined}
+        aria-label={label}
+        title={collapsed ? label : undefined}
+        onClick={() => onNavigate(item.path)}
+      >
+        <CsIcon name={item.icon} />
+        <span className="cs-nav-label">{label}</span>
+        <NavBadge kind={item.badge} />
+      </button>
+    )
+  },
 )
 
-const ProfileSwitcher = () => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
+const ProfileSwitcher = ({ collapsed }: { collapsed: boolean }) => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { current: activeProfile, profiles } = useProfiles()
   const profileSwitch = useSyncExternalStore(
@@ -200,13 +196,20 @@ const ProfileSwitcher = () => {
   const pending =
     profileSwitch &&
     profiles?.items?.find((item) => item.uid === profileSwitch.profile)
+  const displayName =
+    pending?.name ??
+    activeProfile?.name ??
+    t('skin.common.profilesSubtitleEmpty')
+  const profileTitle = collapsed
+    ? displayName
+    : t('skin.coolSlate.switchProfile')
 
   const quota = profileQuota(activeProfile)
   const profileSub = quota
-    ? `${text('剩余', 'Left')} ${formatBytes(quota.total - quota.used)}${quota.expireDays !== null ? ` · ${quota.expireDays}${text(' 天', 'd')}` : ''}`
+    ? `${t('skin.coolSlate.left')} ${formatBytes(quota.total - quota.used)}${quota.expireDays !== null ? ` · ${t('skin.common.expireDays', { n: quota.expireDays })}` : ''}`
     : activeProfile
-      ? formatRelativeSeconds(activeProfile.updated, zh)
-      : text('未选择配置', 'No profile')
+      ? formatRelativeSeconds(activeProfile.updated)
+      : t('skin.common.profilesSubtitleEmpty')
 
   return (
     <>
@@ -224,16 +227,15 @@ const ProfileSwitcher = () => {
           const rect = anchor.getBoundingClientRect()
           setPosition({ x: rect.left, y: rect.bottom + 4, anchor })
         }}
-        title={text('点击切换订阅配置', 'Switch profile')}
+        title={profileTitle}
       >
+        <span className="cs-profile-avatar" aria-hidden="true">
+          {initialsOf(displayName)}
+        </span>
         <span className="cs-profile-meta">
-          <span className="cs-profile-name">
-            {pending?.name ??
-              activeProfile?.name ??
-              text('未选择配置', 'No profile')}
-          </span>
+          <span className="cs-profile-name">{displayName}</span>
           <span className="cs-profile-sub">
-            {profileSwitch ? text('切换中…', 'Switching…') : profileSub}
+            {profileSwitch ? t('skin.coolSlate.switching') : profileSub}
           </span>
         </span>
         <CsIcon name="chevronVertical" size={14} />
@@ -264,14 +266,14 @@ const ProfileSwitcher = () => {
                   <span className="cs-profile-name">{item.name || uid}</span>
                   <span className="cs-profile-sub">
                     {item.type === 'local'
-                      ? text('本地文件', 'Local file')
-                      : text('远程订阅', 'Remote')}
+                      ? t('skin.common.localProfileFile')
+                      : t('profiles.modals.profileForm.types.remote')}
                   </span>
                 </span>
                 {switching ? (
-                  <span>{text('切换中…', 'Switching…')}</span>
+                  <span>{t('skin.coolSlate.switching')}</span>
                 ) : active ? (
-                  <span>{text('已激活', 'Active')}</span>
+                  <span>{t('skin.common.active')}</span>
                 ) : null}
               </button>
             )
@@ -285,7 +287,7 @@ const ProfileSwitcher = () => {
               void navigate(navigationItems.profiles.path)
             }}
           >
-            {text('管理订阅配置', 'Manage profiles')}
+            {t('skin.coolSlate.manageProfiles')}
           </button>
         </SkinMenu>
       )}
@@ -294,7 +296,7 @@ const ProfileSwitcher = () => {
 }
 
 const LiveSpeedRow = () => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   const pageVisible = useVisibility()
   const { response } = useTrafficData({ enabled: pageVisible })
   const traffic = pageVisible ? response.data : { up: 0, down: 0 }
@@ -307,7 +309,7 @@ const LiveSpeedRow = () => {
             className="cs-dir-dot"
             style={{ background: 'var(--accent)' }}
           />
-          {text('下载', 'Down')}
+          {t('skin.common.colDown')}
         </span>
         <span className="cs-speed-mini-val">
           {formatSpeed(traffic?.down ?? 0)}
@@ -316,7 +318,7 @@ const LiveSpeedRow = () => {
       <div className="cs-speed-mini">
         <span className="cs-speed-mini-label">
           <span className="cs-dir-dot" style={{ background: 'var(--green)' }} />
-          {text('上传', 'Up')}
+          {t('skin.common.colUp')}
         </span>
         <span className="cs-speed-mini-val">
           {formatSpeed(traffic?.up ?? 0)}
@@ -331,11 +333,16 @@ const CoreVersionChip = () => {
   return <span className="cs-core-chip">{version}</span>
 }
 
-export const Shell = ({ isDark, customTitlebar, children }: SkinShellProps) => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
+export const Shell = ({
+  isDark,
+  navCollapsed,
+  customTitlebar,
+  children,
+}: SkinShellProps) => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const { patchVerge } = useVerge()
 
   const handleNavigate = useCallback(
     (path: string) => {
@@ -344,28 +351,51 @@ export const Shell = ({ isDark, customTitlebar, children }: SkinShellProps) => {
     [navigate],
   )
 
+  const toggleNav = useCallback(() => {
+    patchVerge({ collapse_navbar: !navCollapsed }).catch((error: unknown) => {
+      showNotice.error(error)
+    })
+  }, [navCollapsed, patchVerge])
+
+  const navToggleLabel = t(
+    navCollapsed
+      ? 'layout.components.navigation.menu.expandNavBar'
+      : 'layout.components.navigation.menu.collapseNavBar',
+  )
+
   return (
     <div
       className={`cs-root${isDark ? ' cs-dark' : ''}`}
       data-skin-shell="cool-slate"
     >
       {customTitlebar}
-      <div className="cs-app-shell">
+      <div className={`cs-app-shell${navCollapsed ? ' cs-collapsed' : ''}`}>
         <aside className="cs-sidebar">
           <div className="cs-window-bar" data-tauri-drag-region="true">
             <span className="cs-brand-tag">
               <span className="cs-brand-dot" />
               Clash Verge
             </span>
+            <button
+              type="button"
+              className="cs-nav-toggle"
+              data-tauri-drag-region="false"
+              aria-label={navToggleLabel}
+              aria-expanded={!navCollapsed}
+              title={navToggleLabel}
+              onClick={toggleNav}
+            >
+              <CsIcon name="sidebar" />
+            </button>
           </div>
 
-          <ProfileSwitcher />
+          <ProfileSwitcher collapsed={navCollapsed} />
 
           <nav className="cs-nav-scroll">
             {NAV_SECTIONS.map((section) => (
-              <div key={section.en}>
+              <div key={section.labelKey}>
                 <div className="cs-nav-section-label">
-                  {zh ? section.zh : section.en}
+                  {t(section.labelKey)}
                 </div>
                 <div className="cs-nav-list">
                   {section.items.map((item) => (
@@ -373,7 +403,7 @@ export const Shell = ({ isDark, customTitlebar, children }: SkinShellProps) => {
                       key={item.key}
                       item={item}
                       active={pathname === item.path}
-                      zh={zh}
+                      collapsed={navCollapsed}
                       onNavigate={handleNavigate}
                     />
                   ))}
@@ -389,13 +419,20 @@ export const Shell = ({ isDark, customTitlebar, children }: SkinShellProps) => {
               <button
                 type="button"
                 className="cs-lightweight-btn"
+                aria-label={t('skin.coolSlate.lightweight')}
+                title={
+                  navCollapsed ? t('skin.coolSlate.lightweight') : undefined
+                }
                 onClick={() => {
                   void entry_lightweight_mode().catch((error: unknown) => {
                     console.error(error)
                   })
                 }}
               >
-                {text('轻量模式', 'Lightweight')}
+                <CsIcon name="bolt" size={12} strokeWidth={2} />
+                <span className="cs-btn-label">
+                  {t('skin.coolSlate.lightweight')}
+                </span>
               </button>
             </div>
           </div>

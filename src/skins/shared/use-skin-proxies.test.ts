@@ -101,6 +101,64 @@ describe('projectSkinProxyGroups', () => {
     ])
   })
 
+  it('walks nested sub-groups behind GLOBAL in global mode', () => {
+    const leaf = group('HK', [nodeMember], { now: 'Node A' })
+    const auto = group('Auto', [{ kind: 'group', name: 'HK' }], {
+      now: 'HK',
+    })
+    const global = group('GLOBAL', [{ kind: 'group', name: 'Auto' }], {
+      now: 'Auto',
+    })
+    const proxy = view([auto, leaf], global)
+
+    expect(
+      projectSkinProxyGroups(proxy, 'global').map((entry) => entry.group.name),
+    ).toEqual(['GLOBAL', 'Auto', 'HK'])
+  })
+
+  it('stops walking when a nested group chain loops back', () => {
+    const first = group('A', [{ kind: 'group', name: 'B' }], { now: 'B' })
+    const second = group('B', [{ kind: 'group', name: 'A' }], { now: 'A' })
+    const global = group('GLOBAL', [{ kind: 'group', name: 'A' }], {
+      now: 'A',
+    })
+    const proxy = view([first, second], global)
+
+    expect(
+      projectSkinProxyGroups(proxy, 'global').map((entry) => entry.group.name),
+    ).toEqual(['GLOBAL', 'A', 'B'])
+  })
+
+  it('adds GLOBAL in rule mode when a rule points at it', () => {
+    const proxy = view(
+      [group('Proxy', [nodeMember])],
+      group('GLOBAL', [nodeMember]),
+    )
+
+    const projected = projectSkinProxyGroups(proxy, 'rule', [
+      { proxy: 'Proxy' },
+      { proxy: 'GLOBAL' },
+    ])
+
+    expect(projected.map((entry) => entry.group.name)).toEqual([
+      'Proxy',
+      'GLOBAL',
+    ])
+  })
+
+  it('leaves GLOBAL out in rule mode when no rule points at it', () => {
+    const proxy = view(
+      [group('Proxy', [nodeMember])],
+      group('GLOBAL', [nodeMember]),
+    )
+
+    expect(
+      projectSkinProxyGroups(proxy, 'rule', [{ proxy: 'Proxy' }]).map(
+        (entry) => entry.group.name,
+      ),
+    ).toEqual(['Proxy'])
+  })
+
   it('projects only GLOBAL when its selection is a node', () => {
     const global = group('GLOBAL', [nodeMember], { now: 'Node A' })
     const proxy = view([group('Proxy', [nodeMember])], global)

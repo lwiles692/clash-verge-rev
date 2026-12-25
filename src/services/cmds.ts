@@ -88,8 +88,8 @@ export async function updateProfile(index: string, option?: IProfileOption) {
   return commands.updateProfile(index, option ?? null)
 }
 
-export async function deleteProfile(index: string) {
-  return commands.deleteProfile(index)
+export async function deleteProfile(index: string, protectCurrent?: boolean) {
+  return commands.deleteProfile(index, protectCurrent ?? null)
 }
 
 export async function patchProfile(index: string, profile: ProfilePatch) {

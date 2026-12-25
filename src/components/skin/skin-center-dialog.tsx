@@ -183,7 +183,14 @@ export function SkinCenterDialog({ ref }: { ref?: Ref<DialogRef> }) {
         title={t('settings.components.verge.skin.title')}
         cancelBtn={t('shared.actions.close')}
         disableOk
-        contentSx={{ width: 720, maxWidth: '90vw', maxHeight: '72vh', pb: 2 }}
+        maxWidth="md"
+        contentSx={{
+          width: 'min(720px, 90vw)',
+          maxWidth: '100%',
+          maxHeight: '72vh',
+          pb: 2,
+          boxSizing: 'border-box',
+        }}
         onClose={() => setOpen(false)}
         onCancel={() => setOpen(false)}
       >
@@ -213,7 +220,11 @@ export function SkinCenterDialog({ ref }: { ref?: Ref<DialogRef> }) {
               </Button>
             </Stack>
 
-            <Typography variant="body2" color="text.secondary">
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ overflowWrap: 'anywhere' }}
+            >
               {t('settings.components.verge.skin.hints.themeBase')}
             </Typography>
 

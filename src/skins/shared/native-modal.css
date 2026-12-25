@@ -158,7 +158,106 @@
   padding: 5px 8px;
   font-size: 12px;
 }
+:is(.wp-root, .cs-root) .skin-column-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(.wp-root, .cs-root) .skin-column-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--dialog-radius);
+  background: var(--dialog-field);
+}
+:is(.wp-root, .cs-root) .skin-column-row.dragging {
+  border-color: var(--accent);
+  box-shadow: var(--accent-ring);
+}
+:is(.wp-root, .cs-root) .skin-column-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+:is(.wp-root, .cs-root) .skin-column-check:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+:is(.wp-root, .cs-root) .skin-column-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+:is(.wp-root, .cs-root) .skin-column-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--dialog-radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: grab;
+}
+:is(.wp-root, .cs-root) .skin-column-handle:is(:hover, :focus-visible) {
+  background: var(--dialog-hover);
+  color: var(--text-primary);
+}
+:is(.wp-root, .cs-root) .skin-column-handle:active {
+  cursor: grabbing;
+}
+:is(.wp-root, .cs-root) .skin-search-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+:is(.wp-root, .cs-root) .skin-search-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-secondary);
+  background: var(--dialog-field);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--dialog-radius);
+  cursor: pointer;
+}
+:is(.wp-root, .cs-root) .skin-search-opt:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+:is(.wp-root, .cs-root) .skin-search-opt[aria-pressed="true"],
+:is(.wp-root, .cs-root)
+  .skin-search-opt[aria-pressed="true"]:is(:hover, :focus-visible) {
+  color: white;
+  background: var(--accent);
+  border-color: transparent;
+}
+:is(.wp-root, .cs-root) .skin-search-invalid {
+  color: var(--dialog-danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 :is(.wp-dark, .cs-dark, [data-theme-mode="dark"] .cs-root)
-  :is(.skin-field, .skin-check) {
+  :is(.skin-field, .skin-check, .skin-column-check) {
   color-scheme: dark;
 }

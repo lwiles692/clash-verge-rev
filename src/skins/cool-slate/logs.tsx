@@ -1,68 +1,83 @@
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { VirtualList, type VirtualListHandle } from '@/components/base'
+import {
+  VirtualList,
+  type SearchState,
+  type VirtualListHandle,
+} from '@/components/base'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useLogData } from '@/hooks/use-log-data'
+import { usePageSearch } from '@/hooks/use-page-search'
 import { openLogsDir } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
-import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
+import { logLevelLabel } from '@/skins/shared/labels'
+import { highlightSearchMatches } from '@/skins/shared/search-highlight'
+import { SkinSearchOptions } from '@/skins/shared/skin-search-options'
 import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
+import type { TranslationKey } from '@/types/generated/i18n-keys'
+import { buildRegex, compileStringMatcher } from '@/utils/search-matcher'
 
-import { useSurgeChinese, useSurgeText } from './text'
-import { SearchInput, SurgeTopbar } from './ui'
+import { CsModal, SearchInput, SurgeTopbar } from './ui'
 
-const LEVEL_FILTERS: Array<{ key: LogFilter; zh: string; en: string }> = [
-  { key: 'all', zh: '全部', en: 'All' },
-  { key: 'info', zh: LOG_LEVEL_ZH.info, en: 'Info' },
-  { key: 'warn', zh: LOG_LEVEL_ZH.warning, en: 'Warning' },
-  { key: 'err', zh: LOG_LEVEL_ZH.error, en: 'Error' },
-  { key: 'debug', zh: LOG_LEVEL_ZH.debug, en: 'Debug' },
+const LEVEL_FILTERS: Array<{ key: LogFilter; labelKey: TranslationKey }> = [
+  { key: 'all', labelKey: 'shared.filters.logLevels.all' },
+  { key: 'info', labelKey: 'shared.filters.logLevels.info' },
+  { key: 'warn', labelKey: 'shared.filters.logLevels.warn' },
+  { key: 'err', labelKey: 'shared.filters.logLevels.error' },
+  { key: 'debug', labelKey: 'shared.filters.logLevels.debug' },
 ]
 
-const levelLabel = (type: string) => {
-  switch (type) {
-    case 'info':
-      return { text: 'INFO', className: 'cs-lvl-info' }
-    case 'warning':
-      return { text: 'WARN', className: 'cs-lvl-warn' }
-    case 'error':
-      return { text: 'ERROR', className: 'cs-lvl-error' }
-    case 'debug':
-      return { text: 'DEBUG', className: 'cs-lvl-debug' }
-    default:
-      return { text: type.toUpperCase(), className: 'cs-lvl-debug' }
-  }
+const LEVEL_CLASS: Record<string, string> = {
+  info: 'cs-lvl-info',
+  warning: 'cs-lvl-warn',
+  error: 'cs-lvl-error',
+  debug: 'cs-lvl-debug',
 }
 
-const LogRow = memo(({ log, zh }: { log: ILogItem; zh: boolean }) => {
-  const type = log.type.toLowerCase()
-  const level = levelLabel(type)
-  return (
-    <div className="cs-log-row">
-      <span className="cs-log-time">{log.time ?? '--'}</span>
-      <span className={`cs-log-level ${level.className}`}>
-        {zh ? (LOG_LEVEL_ZH[type] ?? level.text) : level.text}
-      </span>
-      <span className="cs-log-msg">{log.payload}</span>
-    </div>
-  )
-})
+const highlightMessage = (payload: string, searchState: SearchState) => {
+  let offset = 0
+  return highlightSearchMatches(payload, searchState).map((segment) => {
+    const key = `${offset}:${segment.match ? 'match' : 'text'}`
+    offset += segment.text.length
+    return segment.match ? (
+      <mark key={key} className="cs-search-mark">
+        {segment.text}
+      </mark>
+    ) : (
+      <span key={key}>{segment.text}</span>
+    )
+  })
+}
+
+const LogRow = memo(
+  ({ log, searchState }: { log: ILogItem; searchState: SearchState }) => {
+    const { t } = useTranslation()
+    const type = log.type.toLowerCase()
+    const time = log.time ?? ''
+    const level = logLevelLabel(type, t)
+    return (
+      <div className="cs-log-row">
+        <span className="cs-log-time">
+          {time ? highlightMessage(time, searchState) : '--'}
+        </span>
+        <span className={`cs-log-level ${LEVEL_CLASS[type] ?? 'cs-lvl-debug'}`}>
+          {highlightMessage(level, searchState)}
+        </span>
+        <span className="cs-log-msg">
+          {highlightMessage(log.payload ?? '', searchState)}
+        </span>
+      </div>
+    )
+  },
+)
 
 export const Logs = () => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
+  const { t } = useTranslation()
+  const { searchState, match, onSearch } = usePageSearch('logs')
   const pageVisible = useSkinPageVisible()
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
   const [clashLog, setClashLog] = useClashLog()
+  const [confirmClear, setConfirmClear] = useState(false)
   const enableLog = clashLog.enable
   const filter = clashLog.logFilter
   const isDescending = clashLog.logOrder === 'desc'
@@ -73,23 +88,53 @@ export const Logs = () => {
     response: { data: logData },
     clearLogs,
   } = useLogData({ enabled: pageVisible })
+  const hasLogs = (logData?.length ?? 0) > 0
+  const hasSearch = searchState.text.trim() !== ''
+  const hasFilters = filter !== 'all' || hasSearch
+
+  const applySearch = useCallback(
+    (next: SearchState) => {
+      onSearch(compileStringMatcher(next.text, next).matcher, next)
+    },
+    [onSearch],
+  )
+  const invalidRegex = useMemo(
+    () =>
+      searchState.useRegularExpression &&
+      searchState.text.length > 0 &&
+      !buildRegex(searchState.text, searchState.matchCase ? '' : 'i'),
+    [searchState],
+  )
 
   const filtered = useMemo(() => {
     const base = logData ?? []
-    const normalized = deferredQuery.trim().toLowerCase()
     const result =
-      filter === 'all' && !normalized
+      filter === 'all' && !hasSearch
         ? base
         : base.filter((item) => {
             if (filter !== 'all' && !item.type.toLowerCase().includes(filter))
               return false
-            if (!normalized) return true
-            if (item.payload.toLowerCase().includes(normalized)) return true
-            if (item.type.toLowerCase().includes(normalized)) return true
-            return (item.time ?? '').toLowerCase().includes(normalized)
+            if (!hasSearch) return true
+            return (
+              match(`${item.time || ''} ${item.type} ${item.payload}`) ||
+              match(item.payload) ||
+              match(item.type) ||
+              match(logLevelLabel(item.type, t)) ||
+              match(item.time ?? '')
+            )
           })
     return isDescending ? result.slice().reverse() : result
-  }, [deferredQuery, filter, isDescending, logData])
+  }, [filter, hasSearch, isDescending, logData, match, t])
+
+  const resetFilters = () => {
+    setClashLog((previous) => ({ ...previous, logFilter: 'all' }))
+    applySearch({
+      text: '',
+      matchCase: false,
+      matchWholeWord: false,
+      useRegularExpression: false,
+    })
+  }
 
   const handleScroll = useCallback((event: Event) => {
     const element = event.currentTarget as HTMLDivElement
@@ -116,11 +161,11 @@ export const Logs = () => {
   return (
     <>
       <SurgeTopbar
-        title={text('实时日志', 'Logs')}
+        title={t('skin.nav.logs')}
         meta={
           enableLog
-            ? text('内核日志流采集中', 'Streaming core logs')
-            : text('日志采集已暂停', 'Log capture paused')
+            ? t('skin.common.logLive')
+            : t('skin.coolSlate.logCapturePaused')
         }
         live={enableLog}
       >
@@ -135,8 +180,8 @@ export const Logs = () => {
           }
         >
           {isDescending
-            ? text('最新在顶部 ↑', 'Newest first ↑')
-            : text('最新在底部 ↓', 'Newest last ↓')}
+            ? t('skin.coolSlate.newestFirst')
+            : t('skin.coolSlate.newestLast')}
         </button>
         <button
           type="button"
@@ -148,10 +193,10 @@ export const Logs = () => {
             }))
           }
         >
-          {enableLog ? text('暂停采集', 'Pause') : text('恢复采集', 'Resume')}
+          {enableLog ? t('shared.actions.pause') : t('shared.actions.resume')}
         </button>
         <button type="button" className="cs-ghost-btn" onClick={onOpenLogsDir}>
-          {text('打开日志目录', 'Open log dir')}
+          {t('skin.common.openLogDir')}
         </button>
       </SurgeTopbar>
 
@@ -171,30 +216,35 @@ export const Logs = () => {
                     }))
                   }
                 >
-                  {text(option.zh, option.en)}
+                  {t(option.labelKey)}
                 </button>
               ))}
             </div>
             <SearchInput
-              value={query}
-              onChange={setQuery}
+              value={searchState.text}
+              onChange={(text) => applySearch({ ...searchState, text })}
               width={260}
-              placeholder={text(
-                '过滤域名、规则或错误关键字...',
-                'Filter domains, rules or errors...',
-              )}
+              placeholder={t('skin.coolSlate.searchLogs')}
+            />
+            <SkinSearchOptions
+              searchState={searchState}
+              onChange={applySearch}
+              invalidRegex={invalidRegex}
             />
           </div>
           <div className="cs-toolbar-group">
             <span className="cs-panel-meta cs-mono">
-              {text(`${filtered.length} 条日志`, `${filtered.length} entries`)}
+              {filtered.length === 1
+                ? t('skin.common.logCountOne')
+                : t('skin.common.logCount', { n: filtered.length })}
             </span>
             <button
               type="button"
               className="cs-ghost-btn cs-danger"
-              onClick={clearLogs}
+              disabled={!hasLogs}
+              onClick={() => setConfirmClear(true)}
             >
-              {text('清空日志', 'Clear')}
+              {t('skin.common.clearLogs')}
             </button>
           </div>
         </div>
@@ -205,32 +255,79 @@ export const Logs = () => {
               ref={virtuosoRef}
               count={filtered.length}
               estimateSize={30}
-              renderItem={(index) => <LogRow log={filtered[index]} zh={zh} />}
+              renderItem={(index) => (
+                <LogRow log={filtered[index]} searchState={searchState} />
+              )}
               onScroll={handleScroll}
               style={{ flex: 1, minHeight: 0 }}
             />
+          ) : hasFilters && hasLogs ? (
+            <div className="cs-empty">
+              <span className="cs-empty-title">
+                {t('skin.common.noLogMatch')}
+              </span>
+              <span>{t('skin.coolSlate.noLogsFiltered')}</span>
+              <button
+                type="button"
+                className="cs-ghost-btn"
+                onClick={resetFilters}
+              >
+                {t('skin.common.resetFilters')}
+              </button>
+            </div>
           ) : (
             <div className="cs-empty">
               <span className="cs-empty-title">
                 {enableLog
-                  ? text('当前缓冲中还没有日志', 'No log entries yet')
-                  : text('日志采集已暂停', 'Log capture is paused')}
+                  ? t('skin.coolSlate.noLogEntries')
+                  : t('skin.coolSlate.logCapturePaused')}
               </span>
               <span>
                 {enableLog
-                  ? text(
-                      '内核产生的新日志会实时流式追加到这里',
-                      'New core logs stream into this view in real time',
-                    )
-                  : text(
-                      '点击右上角「恢复采集」继续接收内核日志',
-                      'Resume capture to keep receiving core logs',
-                    )}
+                  ? t('skin.coolSlate.logsStreamingHint')
+                  : t('skin.coolSlate.resumeCaptureHint')}
               </span>
             </div>
           )}
         </div>
       </div>
+      <CsModal
+        open={confirmClear}
+        size={420}
+        title={
+          (logData?.length ?? 0) === 1
+            ? t('skin.common.clearLogs')
+            : t('skin.common.clearBuffer', { n: logData?.length ?? 0 })
+        }
+        onClose={() => setConfirmClear(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="cs-ghost-btn"
+              onClick={() => setConfirmClear(false)}
+            >
+              {t('shared.actions.cancel')}
+            </button>
+            <button
+              type="button"
+              className="cs-tiny-btn cs-danger"
+              onClick={() => {
+                clearLogs()
+                setConfirmClear(false)
+              }}
+            >
+              {t('shared.actions.clear')}
+            </button>
+          </>
+        }
+      >
+        <p>
+          {(logData?.length ?? 0) === 1
+            ? t('skin.common.logCountOne')
+            : t('skin.common.logCount', { n: logData?.length ?? 0 })}
+        </p>
+      </CsModal>
     </>
   )
 }

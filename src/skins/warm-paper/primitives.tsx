@@ -156,6 +156,35 @@ const ICONS = {
       <path d="M8 7.2h.2M8 16.8h.2" />
     </>
   ),
+  eye: (
+    <>
+      <path d="M2.5 12S6.1 5.5 12 5.5 21.5 12 21.5 12 17.9 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1.2" />
+      <circle cx="15" cy="6" r="1.2" />
+      <circle cx="9" cy="12" r="1.2" />
+      <circle cx="15" cy="12" r="1.2" />
+      <circle cx="9" cy="18" r="1.2" />
+      <circle cx="15" cy="18" r="1.2" />
+    </>
+  ),
+  list: (
+    <>
+      <path d="M8 6.5h12M8 12h12M8 17.5h12" />
+      <path d="M4 6.5h.2M4 12h.2M4 17.5h.2" />
+    </>
+  ),
+  'eye-off': (
+    <>
+      <path d="m4 4 16 16" />
+      <path d="M9.9 5.8A10 10 0 0 1 12 5.5c5.9 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.9M6.4 7.9A16.6 16.6 0 0 0 2.5 12s3.6 6.5 9.5 6.5c1.1 0 2.1-.2 3-.6" />
+      <path d="M10 10a3 3 0 0 0 4.1 4.1" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type WpIconName = keyof typeof ICONS

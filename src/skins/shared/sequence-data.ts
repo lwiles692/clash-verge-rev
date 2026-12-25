@@ -32,9 +32,8 @@ async function readMapping(
   if (value === null) return {}
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error(
-      (i18n.language?.startsWith('zh')
-        ? 'YAML 映射无效：'
-        : 'Invalid YAML mapping: ') + uid,
+      (i18n.t as (key: string) => string)('skin.helpers.invalidYamlMapping') +
+        uid,
     )
   return value as Record<string, unknown>
 }

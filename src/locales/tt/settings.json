@@ -175,7 +175,7 @@
           "copyEnvType": "Env төрен күчереп алу",
           "startPage": "Баш бит",
           "startupScript": "Башлану скрипты",
-          "skinCenter": "Skin Center",
+          "skinCenter": "Тире үзәге",
           "themeSetting": "Тема көйләүләре",
           "layoutSetting": "Расположение көйләүләре",
           "misc": "Өстәмә көйләүләр",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "Тире үзәге",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "Кертелгән тиреләр",
+          "custom": "Җайлаштырылган тиреләр"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "Кертелгән",
+          "custom": "Җайлаштырылган",
+          "active": "Актив"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "Яңа тире",
+          "import": "Тире импортлау",
+          "apply": "Куллану",
+          "applied": "Кулланыла",
+          "duplicate": "Җайлаштырылган итеп күчермәләү",
+          "edit": "Редакцияләү",
+          "export": "Экспорт",
+          "delete": "Бетерү",
+          "editCss": "CSS редакцияләү",
+          "applying": "Кулланыла",
+          "retry": "Кайтарып карау"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "Актив тире күренеш нигезе булып тора; Тема көйләүләрендәге җайлаштырылган вариантлар өстенә локаль төзәтмә буларак куела."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "Әле җайлаштырылган тиреләр юк. Кертелгән тирене күчермәләгез яки JSON тире пакетын импортлагыз."
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "Классик",
+            "description": "Clash Verge Rev'ның килешү буенча күренеше"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "Җылы кәгазь",
+            "description": "Йомшак түгәрәк карточкалар һәм тыныч контрастлы җылы ак-сары фон"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "Салкын сланец",
+            "description": "Якты режимда үткен сланец өслекләре, караңгы режимда тирән графит төгәллеге"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "Тире ID",
+          "name": "Исем",
+          "description": "Тасвирлама",
+          "author": "Автор",
+          "version": "Юрама",
+          "cardRadius": "Карточка түгәрәклеге",
+          "sidebarWidth": "Ян панель киңлеге",
+          "fontFamily": "Шрифтлар гаиләсе",
+          "layoutPreset": "Расположение күренеше",
+          "customCss": "Җайлаштырылган CSS",
+          "primaryColor": "Төп төс",
+          "secondaryColor": "Икенче төс",
+          "primaryText": "Төп текст",
+          "secondaryText": "Икенче текст",
+          "infoColor": "Мәгълүмат төсе",
+          "errorColor": "Хата төсе",
+          "warningColor": "Кисәтү төсе",
+          "successColor": "Уңыш төсе",
+          "backgroundColor": "Фон төсе",
+          "surfaceColor": "Өслек төсе",
+          "sidebarColor": "Ян панель төсе",
+          "dividerColor": "Бүлүче төсе",
+          "selectionColor": "Сайлау төсе",
+          "scrollerColor": "Скроллер төсе",
+          "windowBorderColor": "Тәрәзә чиге төсе"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "Якты",
+          "dark": "Караңгы"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "Яңа җайлаштырылган тире",
+          "titleEdit": "Җайлаштырылган тирене редакцияләү",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "Тире CSS'ын редакцияләү"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "кече латин хәрефләре, саннар, - һәм _",
+            "sidebarWidth": "Авто",
+            "fontFamily": "Система килешүе"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "Тире ID кече латин хәрефе яки сан белән башланырга һәм бары тик кече латин хәрефләрен, саннарны, - һәм _ эченә алырга тиеш.",
+            "duplicateId": "Тире ID инде бар.",
+            "nameRequired": "Исем мәҗбүри.",
+            "cardRadius": "Карточка түгәрәклеге 0 һәм 32 арасындагы бөтен сан булырга тиеш.",
+            "sidebarWidth": "Ян панель киңлеге 160 һәм 320 арасындагы бөтен сан булырга тиеш.",
+            "invalidColor": "Төсләр hex (#RRGGBB), rgb()/rgba() яки hsl()/hsla() кыйммәтләрен кулланырга тиеш.",
+            "layoutPreset": "Расположение күренеше Классик, Җылы кәгазь яки Салкын сланец булырга тиеш."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "Җайлаштырылган тирене бетерү",
+          "message": "«{{name}}» бетерелсенме? Кире кайтарып булмый.",
+          "activeMessage": "«{{name}}» бетерелсенме? Бу тире хәзер актив һәм Классикка кайтачак."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "Тире кулланылды.",
+          "saved": "Тире сакланды.",
+          "deleted": "Тире бетерелде.",
+          "imported": "Тире импортланды.",
+          "exported": "Тире экспортланды."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "Тиреләрне йөкләп булмады."
         }
       },
       "theme": {

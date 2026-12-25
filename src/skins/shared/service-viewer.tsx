@@ -15,14 +15,13 @@ export function ServiceViewer({
   Modal: ComponentType<ModalProps>
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { runState, isLoading, mutateSystemState } = useSystemState()
   const { installServiceAndRestartCore } = useServiceInstaller()
   const { uninstallServiceAndStartSidecar } = useServiceUninstaller()
   const [pending, setPending] = useState(false)
   const installed = runState.serviceUsable
   const busy = pending || runState.opInFlight || isLoading
-  const zh = i18n.language.startsWith('zh')
   const changeService = async () => {
     if (busy) return
     setPending(true)
@@ -67,12 +66,8 @@ export function ServiceViewer({
       }
     >
       {installed
-        ? zh
-          ? '系统服务已就绪。卸载后内核将切换到普通模式，可能无法继续使用 TUN。'
-          : 'The system service is ready. Uninstalling switches the core to sidecar mode and may disable TUN.'
-        : zh
-          ? '安装系统服务将请求管理员权限并重启内核。'
-          : 'Installing the system service requests administrator privileges and restarts the core.'}
+        ? t('skin.helpers.serviceReady')
+        : t('skin.helpers.installServiceConfirm')}
     </Modal>
   )
 }

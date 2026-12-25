@@ -30,14 +30,12 @@ import { openAppDir, openLogsDir, restartCore } from '@/services/cmds'
 import { languageOptions } from '@/services/i18n'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
 import { ServiceViewer } from '@/skins/shared/service-viewer'
 import { useOptimisticSystemProxy } from '@/skins/shared/use-optimistic-system-proxy'
 import { openExternalUrl } from '@/utils/open-external-url'
 import { version } from '@root/package.json'
 
 import { CsIcon } from './icons'
-import { useSurgeText } from './text'
 import { CsModal, SurgeTopbar, SwitchButton } from './ui'
 
 const LOG_LEVELS = ['debug', 'info', 'warning', 'error', 'silent'] as const
@@ -50,7 +48,7 @@ interface Expansion {
 }
 
 const ExpandButton = ({ open, onToggle }: Expansion) => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   return (
     <div
       style={{
@@ -66,8 +64,8 @@ const ExpandButton = ({ open, onToggle }: Expansion) => {
         onClick={onToggle}
       >
         {open
-          ? text('收起更多设置', 'Hide more settings')
-          : text('更多设置', 'More settings')}
+          ? t('skin.coolSlate.hideMoreSettings')
+          : t('skin.coolSlate.moreSettings')}
       </button>
     </div>
   )
@@ -96,7 +94,6 @@ const SystemSettingsCard = () => {
   const proxyRef = useRef<DialogRef>(null)
   const tunRef = useRef<DialogRef>(null)
   const [serviceOpen, setServiceOpen] = useState(false)
-  const text = useSurgeText()
   const { verge, patchVerge } = useVerge()
   const { enabled: systemProxyEnabled, toggleSystemProxy } =
     useOptimisticSystemProxy()
@@ -106,12 +103,7 @@ const SystemSettingsCard = () => {
 
   const onToggleSystemProxy = (checked: boolean) => {
     if (checked && runningMode === 'NotRunning') {
-      showNotice.info(
-        text(
-          '内核尚未运行，无法开启系统代理',
-          'The core is not running, system proxy cannot be enabled',
-        ),
-      )
+      showNotice.info(t('skin.coolSlate.sysProxyCoreStopped'))
       return
     }
     void toggleSystemProxy(checked).catch(onError)
@@ -119,12 +111,7 @@ const SystemSettingsCard = () => {
 
   const onToggleTun = (checked: boolean) => {
     if (checked && !isTunModeAvailable) {
-      showNotice.info(
-        text(
-          'TUN 模式需要系统服务或管理员权限',
-          'TUN mode requires the system service or admin rights',
-        ),
-      )
+      showNotice.info(t('skin.coolSlate.tunNeedsService'))
       return
     }
     void patchVerge({ enable_tun_mode: checked }).catch(onError)
@@ -139,14 +126,14 @@ const SystemSettingsCard = () => {
       )}
       <div className="cs-panel-header cs-bordered">
         <span className="cs-panel-title">
-          {text('系统与网络接管', 'System & network')}
+          {t('skin.coolSlate.systemNetwork')}
         </span>
         <span
           className={`cs-status-badge ${runningMode === 'NotRunning' ? 'cs-warn' : 'cs-good'}`}
         >
           {runningMode === 'NotRunning'
-            ? text('内核未运行', 'Core stopped')
-            : text('内核运行中', 'Core running')}
+            ? t('skin.common.coreStopped')
+            : t('skin.common.coreRunning')}
         </span>
       </div>
       <div>
@@ -156,13 +143,10 @@ const SystemSettingsCard = () => {
         >
           <div>
             <div className="cs-set-label">
-              {text('系统代理', 'System proxy')}
+              {t('settings.sections.system.toggles.systemProxy')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '配置系统 HTTP / SOCKS 代理与绕过列表',
-                'Configure the HTTP / SOCKS system proxy and bypass list',
-              )}
+              {t('skin.coolSlate.sysProxyHelp')}
             </div>
           </div>
           <div className="cs-setting-actions">
@@ -172,7 +156,7 @@ const SystemSettingsCard = () => {
             />
             <SwitchButton
               checked={systemProxyEnabled}
-              label={text('系统代理', 'System proxy')}
+              label={t('settings.sections.system.toggles.systemProxy')}
               onChange={onToggleSystemProxy}
             />
           </div>
@@ -183,18 +167,12 @@ const SystemSettingsCard = () => {
         >
           <div>
             <div className="cs-set-label">
-              {text('TUN 虚拟网卡模式', 'TUN virtual interface')}
+              {t('skin.coolSlate.tunVirtualInterface')}
             </div>
             <div className="cs-set-desc">
               {isTunModeAvailable
-                ? text(
-                    '接管终端、非代理感知应用与 UDP 流量',
-                    'Capture terminal, non-proxy-aware apps and UDP traffic',
-                  )
-                : text(
-                    '当前运行模式不支持 TUN，请先启用系统服务模式',
-                    'TUN needs service mode or admin rights on this system',
-                  )}
+                ? t('skin.coolSlate.tunHelp')
+                : t('skin.common.tunUnavailable')}
             </div>
           </div>
           <div className="cs-setting-actions">
@@ -204,7 +182,7 @@ const SystemSettingsCard = () => {
             />
             <SwitchButton
               checked={tunEnabled}
-              label={text('TUN 模式', 'TUN mode')}
+              label={t('settings.sections.system.toggles.tunMode')}
               onChange={onToggleTun}
             />
           </div>
@@ -212,13 +190,10 @@ const SystemSettingsCard = () => {
         <div className="cs-inset-row">
           <div>
             <div className="cs-set-label">
-              {text('系统服务模式', 'System service mode')}
+              {t('skin.coolSlate.systemServiceMode')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '免密配置系统代理并运行 TUN 网卡',
-                'Configure the system proxy and TUN without repeated prompts',
-              )}
+              {t('skin.coolSlate.serviceModeHelp')}
             </div>
           </div>
           <button
@@ -227,15 +202,15 @@ const SystemSettingsCard = () => {
               runState.serviceUsable ? 'service-uninstall' : undefined
             }
             aria-haspopup="dialog"
-            title={text('管理系统服务', 'Manage system service')}
+            title={t('skin.coolSlate.manageService')}
             onClick={() => setServiceOpen(true)}
             className={`cs-status-badge ${isServiceMode ? 'cs-good' : 'cs-neutral'}`}
           >
             {isServiceMode
-              ? text('服务模式正常', 'Service active')
+              ? t('skin.coolSlate.serviceActive')
               : runningMode === 'Sidecar'
-                ? text('普通模式', 'Sidecar mode')
-                : text('未启用', 'Inactive')}
+                ? t('skin.coolSlate.sidecarMode')
+                : t('skin.coolSlate.inactive')}
           </button>
         </div>
         <div
@@ -243,19 +218,14 @@ const SystemSettingsCard = () => {
           data-setting-target="settings.sections.system.fields.autoLaunch"
         >
           <div>
-            <div className="cs-set-label">
-              {text('开机自动启动', 'Launch at login')}
-            </div>
+            <div className="cs-set-label">{t('skin.common.autoLaunch')}</div>
             <div className="cs-set-desc">
-              {text(
-                '登录后自动在后台启动',
-                'Start in the background after login',
-              )}
+              {t('skin.coolSlate.autoLaunchHint')}
             </div>
           </div>
           <SwitchButton
             checked={verge?.enable_auto_launch ?? false}
-            label={text('开机自启', 'Launch at login')}
+            label={t('skin.common.autoLaunch')}
             onChange={(checked) => {
               void patchVerge({ enable_auto_launch: checked }).catch(onError)
             }}
@@ -267,18 +237,15 @@ const SystemSettingsCard = () => {
         >
           <div>
             <div className="cs-set-label">
-              {text('静默启动', 'Silent start')}
+              {t('settings.sections.system.fields.silentStart')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '启动时不弹出主窗口，仅驻留状态栏',
-                'Start without showing the main window',
-              )}
+              {t('skin.coolSlate.silentStartHint')}
             </div>
           </div>
           <SwitchButton
             checked={verge?.enable_silent_start ?? false}
-            label={text('静默启动', 'Silent start')}
+            label={t('settings.sections.system.fields.silentStart')}
             onChange={(checked) => {
               void patchVerge({ enable_silent_start: checked }).catch(onError)
             }}
@@ -295,7 +262,6 @@ const ClashSettingsCard = (expansion: Expansion) => {
   const networkRef = useRef<DialogRef>(null)
   const controllerRef = useRef<DialogRef>(null)
   const corsRef = useRef<DialogRef>(null)
-  const text = useSurgeText()
   const { clash, patchClash, version: coreVersion } = useClash()
   const [, setClashLog] = useClashLog()
   const mixedPort = useDisplayedMixedPort()
@@ -309,7 +275,7 @@ const ClashSettingsCard = (expansion: Expansion) => {
   const copy = (value: string) => {
     void navigator.clipboard
       .writeText(value)
-      .then(() => showNotice.success(text('已复制', 'Copied'), 1500))
+      .then(() => showNotice.success(t('skin.coolSlate.copied'), 1500))
       .catch(onError)
   }
 
@@ -333,7 +299,7 @@ const ClashSettingsCard = (expansion: Expansion) => {
       <HeaderConfiguration ref={corsRef} />
       <div className="cs-panel-header cs-bordered">
         <span className="cs-panel-title">
-          {text('Mihomo 内核设置', 'Mihomo core')}
+          {t('skin.coolSlate.coreSection')}
         </span>
         <span className="cs-panel-meta cs-mono">{coreVersion}</span>
       </div>
@@ -344,13 +310,10 @@ const ClashSettingsCard = (expansion: Expansion) => {
         >
           <div>
             <div className="cs-set-label">
-              {text('混合代理端口', 'Mixed port')}
+              {t('home.components.clashInfo.fields.mixedPort')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '同时支持 HTTP 与 SOCKS5 入站',
-                'HTTP and SOCKS5 inbound in one port',
-              )}
+              {t('skin.coolSlate.mixedPortHint')}
             </div>
           </div>
           <div className="cs-setting-actions">
@@ -367,7 +330,7 @@ const ClashSettingsCard = (expansion: Expansion) => {
               className="cs-tiny-btn"
               onClick={() => copy(String(mixedPort))}
             >
-              {text('复制', 'Copy')}
+              {t('skin.common.copy')}
             </button>
           </div>
         </div>
@@ -377,14 +340,9 @@ const ClashSettingsCard = (expansion: Expansion) => {
         >
           <div>
             <div className="cs-set-label">
-              {text('允许局域网连接', 'Allow LAN')}
+              {t('settings.sections.clash.form.fields.allowLan')}
             </div>
-            <div className="cs-set-desc">
-              {text(
-                '允许同一网络下的设备共享代理',
-                'Let other devices on the same network use the proxy',
-              )}
-            </div>
+            <div className="cs-set-desc">{t('skin.common.allowLanHelp')}</div>
           </div>
           <div className="cs-setting-actions">
             <SettingsButton
@@ -393,7 +351,7 @@ const ClashSettingsCard = (expansion: Expansion) => {
             />
             <SwitchButton
               checked={clash?.['allow-lan'] ?? false}
-              label={text('允许局域网', 'Allow LAN')}
+              label={t('settings.sections.clash.form.fields.allowLan')}
               onChange={(checked) => {
                 void patchClash({ 'allow-lan': checked }).catch(onError)
               }}
@@ -406,18 +364,13 @@ const ClashSettingsCard = (expansion: Expansion) => {
         >
           <div>
             <div className="cs-set-label">
-              {text('IPv6 支持', 'IPv6 support')}
+              {t('skin.coolSlate.ipv6Support')}
             </div>
-            <div className="cs-set-desc">
-              {text(
-                '启用 IPv6 路由与 AAAA 记录解析',
-                'Enable IPv6 routing and AAAA lookups',
-              )}
-            </div>
+            <div className="cs-set-desc">{t('skin.coolSlate.ipv6Help')}</div>
           </div>
           <SwitchButton
             checked={clash?.ipv6 ?? false}
-            label={text('IPv6', 'IPv6')}
+            label={t('skin.coolSlate.ipv6')}
             onChange={(checked) => {
               void patchClash({ ipv6: checked }).catch(onError)
             }}
@@ -429,10 +382,10 @@ const ClashSettingsCard = (expansion: Expansion) => {
         >
           <div>
             <div className="cs-set-label">
-              {text('外部控制器', 'External controller')}
+              {t('skin.coolSlate.externalController')}
             </div>
             <div className="cs-set-desc">
-              {text('本地接口监听地址', 'Local RESTful API listen address')}
+              {t('skin.coolSlate.externalControllerAddr')}
             </div>
           </div>
           <div className="cs-setting-actions">
@@ -454,7 +407,7 @@ const ClashSettingsCard = (expansion: Expansion) => {
               disabled={!externalController}
               onClick={() => copy(externalController)}
             >
-              {text('复制', 'Copy')}
+              {t('skin.common.copy')}
             </button>
           </div>
         </div>
@@ -464,13 +417,10 @@ const ClashSettingsCard = (expansion: Expansion) => {
         >
           <div>
             <div className="cs-set-label">
-              {text('内核日志级别', 'Core log level')}
+              {t('skin.coolSlate.coreLogLevel')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '控制内核输出的日志详细程度',
-                'Control how verbose core logs are',
-              )}
+              {t('skin.coolSlate.coreLogLevelHelp')}
             </div>
           </div>
           <select
@@ -482,7 +432,7 @@ const ClashSettingsCard = (expansion: Expansion) => {
           >
             {LOG_LEVELS.map((level) => (
               <option key={level} value={level}>
-                {text(LOG_LEVEL_ZH[level], level)}
+                {t(`settings.sections.clash.form.options.logLevel.${level}`)}
               </option>
             ))}
           </select>
@@ -514,7 +464,6 @@ const AppearanceCard = (expansion: Expansion) => {
     activeSkin.builtin && isSkinUiPreset(activeSkin.id)
       ? t(PRESET_LABEL_KEYS[activeSkin.id])
       : activeSkin.name
-  const text = useSurgeText()
   const skinRef = useRef<DialogRef>(null)
   const { verge, patchVerge } = useVerge()
   const themeMode = verge?.theme_mode ?? 'system'
@@ -525,7 +474,7 @@ const AppearanceCard = (expansion: Expansion) => {
       <SkinCenterDialog ref={skinRef} />
       <div className="cs-panel-header cs-bordered">
         <span className="cs-panel-title">
-          {text('外观与皮肤', 'Appearance & skins')}
+          {t('skin.common.appearanceSection')}
         </span>
         <span className="cs-panel-meta">{skinName}</span>
       </div>
@@ -536,13 +485,10 @@ const AppearanceCard = (expansion: Expansion) => {
         >
           <div>
             <div className="cs-set-label">
-              {text('皮肤中心', 'Skin center')}
+              {t('settings.components.verge.basic.fields.skinCenter')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '切换内置皮肤、自定义配色、圆角与侧边栏宽度',
-                'Switch built-in skins and tune accent, radius and sidebar width',
-              )}
+              {t('skin.coolSlate.skinCenterHelp')}
             </div>
           </div>
           <button
@@ -550,7 +496,7 @@ const AppearanceCard = (expansion: Expansion) => {
             className="cs-primary-btn"
             onClick={() => skinRef.current?.open()}
           >
-            {text('打开皮肤中心', 'Open skin center')}
+            {t('skin.common.openSkinCenter')}
           </button>
         </div>
         <div
@@ -558,31 +504,22 @@ const AppearanceCard = (expansion: Expansion) => {
           data-setting-target="settings.components.verge.basic.fields.themeMode"
         >
           <div>
-            <div className="cs-set-label">{text('界面外观', 'Appearance')}</div>
+            <div className="cs-set-label">{t('skin.coolSlate.appearance')}</div>
             <div className="cs-set-desc">
-              {text(
-                '自动适配浅色与深色模式',
-                'Follow light, dark or system mode',
-              )}
+              {t('skin.coolSlate.themeModeHelp')}
             </div>
           </div>
           <div className="cs-segmented">
-            {(
-              [
-                { key: 'light', zh: '浅色', en: 'Light' },
-                { key: 'dark', zh: '深色', en: 'Dark' },
-                { key: 'system', zh: '系统', en: 'System' },
-              ] as const
-            ).map((option) => (
+            {(['light', 'dark', 'system'] as const).map((mode) => (
               <button
-                key={option.key}
+                key={mode}
                 type="button"
-                className={`cs-seg-btn${themeMode === option.key ? ' cs-active' : ''}`}
+                className={`cs-seg-btn${themeMode === mode ? ' cs-active' : ''}`}
                 onClick={() => {
-                  void patchVerge({ theme_mode: option.key }).catch(onError)
+                  void patchVerge({ theme_mode: mode }).catch(onError)
                 }}
               >
-                {text(option.zh, option.en)}
+                {t(`settings.sections.appearance.${mode}`)}
               </button>
             ))}
           </div>
@@ -592,9 +529,11 @@ const AppearanceCard = (expansion: Expansion) => {
           data-setting-target="settings.components.verge.basic.fields.language"
         >
           <div>
-            <div className="cs-set-label">{text('界面语言', 'Language')}</div>
+            <div className="cs-set-label">
+              {t('settings.components.verge.basic.fields.language')}
+            </div>
             <div className="cs-set-desc">
-              {text('切换应用显示语言', 'Change the display language')}
+              {t('skin.coolSlate.languageHelp')}
             </div>
           </div>
           <select
@@ -614,18 +553,15 @@ const AppearanceCard = (expansion: Expansion) => {
         <div className="cs-inset-row">
           <div>
             <div className="cs-set-label">
-              {text('自动进入轻量模式', 'Auto lightweight mode')}
+              {t('skin.coolSlate.autoLightweight')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '关闭窗口后释放网页视图占用的内存',
-                'Release WebView memory after closing the window',
-              )}
+              {t('skin.coolSlate.liteModeHelp')}
             </div>
           </div>
           <SwitchButton
             checked={verge?.enable_auto_light_weight_mode ?? false}
-            label={text('轻量模式', 'Lightweight mode')}
+            label={t('skin.coolSlate.lightweightMode')}
             onChange={(checked) => {
               void patchVerge({
                 enable_auto_light_weight_mode: checked,
@@ -645,7 +581,7 @@ const AppearanceCard = (expansion: Expansion) => {
 }
 
 const AdvancedSettingsCard = (expansion: Expansion) => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   const [restarting, setRestarting] = useState(false)
 
   const runAction = async (action: () => Promise<unknown>) => {
@@ -660,7 +596,7 @@ const AdvancedSettingsCard = (expansion: Expansion) => {
     <section className="cs-panel">
       <div className="cs-panel-header cs-bordered">
         <span className="cs-panel-title">
-          {text('备份、数据与更新', 'Data & maintenance')}
+          {t('skin.coolSlate.dataMaintenance')}
         </span>
         <span className="cs-panel-meta cs-mono">v{version}</span>
       </div>
@@ -668,13 +604,10 @@ const AdvancedSettingsCard = (expansion: Expansion) => {
         <div className="cs-inset-row">
           <div>
             <div className="cs-set-label">
-              {text('配置与日志目录', 'Config & log directories')}
+              {t('skin.coolSlate.configLogDirs')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '在文件管理器中打开本地配置和内核日志目录',
-                'Open the local config and core log folders',
-              )}
+              {t('skin.coolSlate.openFoldersHint')}
             </div>
           </div>
           <div className="cs-toolbar-group">
@@ -686,7 +619,7 @@ const AdvancedSettingsCard = (expansion: Expansion) => {
                 void runAction(openAppDir)
               }}
             >
-              {text('配置目录', 'Config dir')}
+              {t('skin.coolSlate.configDir')}
             </button>
             <button
               data-setting-target="settings.components.verge.advanced.fields.openLogsDir"
@@ -696,20 +629,17 @@ const AdvancedSettingsCard = (expansion: Expansion) => {
                 void runAction(openLogsDir)
               }}
             >
-              {text('日志目录', 'Log dir')}
+              {t('skin.coolSlate.logDir')}
             </button>
           </div>
         </div>
         <div className="cs-inset-row">
           <div>
             <div className="cs-set-label">
-              {text('重启 Mihomo 内核', 'Restart Mihomo core')}
+              {t('proxies.page.empty.actions.restartCore')}
             </div>
             <div className="cs-set-desc">
-              {text(
-                '重载所有配置并重置活跃连接',
-                'Reload all config and reset active connections',
-              )}
+              {t('skin.coolSlate.restartCoreHelp')}
             </div>
           </div>
           <button
@@ -731,8 +661,8 @@ const AdvancedSettingsCard = (expansion: Expansion) => {
             }}
           >
             {restarting
-              ? text('重启中...', 'Restarting...')
-              : text('重启内核', 'Restart core')}
+              ? t('skin.coolSlate.restarting')
+              : t('proxies.page.empty.actions.restartCore')}
           </button>
         </div>
       </div>
@@ -747,7 +677,6 @@ const AdvancedSettingsCard = (expansion: Expansion) => {
 }
 
 export const Settings = () => {
-  const text = useSurgeText()
   const { t } = useTranslation()
   const resultsId = useId()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -769,7 +698,7 @@ export const Settings = () => {
         onKeyDown={search.onRootKeyDown}
       >
         <SurgeTopbar
-          title={text('偏好设置', 'Settings')}
+          title={t('skin.nav.settings')}
           meta={`v${version}`}
           monospace
         >
@@ -820,6 +749,7 @@ export const Settings = () => {
           <button
             type="button"
             className="cs-ghost-btn"
+            title={t('settings.page.actions.manual')}
             onClick={() => {
               void openExternalUrl(
                 'https://clash-verge-rev.github.io/index.html',
@@ -827,11 +757,23 @@ export const Settings = () => {
             }}
           >
             <CsIcon name="file" size={13} />
-            {text('使用手册', 'Manual')}
+            {t('settings.page.actions.manual')}
           </button>
           <button
             type="button"
             className="cs-ghost-btn"
+            title={t('settings.page.actions.telegram')}
+            onClick={() => {
+              void openExternalUrl('https://t.me/clash_verge_re').catch(onError)
+            }}
+          >
+            <CsIcon name="send" size={13} />
+            Telegram
+          </button>
+          <button
+            type="button"
+            className="cs-ghost-btn"
+            title={t('settings.page.actions.github')}
             onClick={() => {
               void openExternalUrl(
                 'https://github.com/clash-verge-rev/clash-verge-rev',

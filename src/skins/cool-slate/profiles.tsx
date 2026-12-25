@@ -1,15 +1,29 @@
+import {
+  DragDropProvider,
+  KeyboardSensor,
+  PointerSensor,
+  type DragEndEvent,
+} from '@dnd-kit/react'
+import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { useProfiles } from '@/hooks/use-profiles'
-import { createProfile, deleteProfile, getRuntimeLogs } from '@/services/cmds'
+import {
+  createProfile,
+  deleteProfile,
+  getRuntimeLogs,
+  viewProfile,
+} from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { getProfileSwitch, selectProfile } from '@/services/profiles'
 import { useQuery } from '@/services/query-client'
 import { formatBytes } from '@/skins/shared/format'
+import { logLevelLabel } from '@/skins/shared/labels'
 import { SkinProfileActions } from '@/skins/shared/skin-profile-actions'
 import {
   importSkinProfile,
@@ -18,20 +32,22 @@ import {
 import { isValidUrl } from '@/utils/network'
 
 import { CsIcon } from './icons'
-import {
-  formatRelativeSeconds,
-  profileHost,
-  profileQuota,
-  useSurgeChinese,
-  useSurgeText,
-} from './text'
+import { formatRelativeSeconds, profileHost, profileQuota } from './text'
 import { CsModal, SurgeTopbar } from './ui'
+
+const profilePointerSensor = PointerSensor.configure({
+  activationConstraints: () => undefined,
+})
 
 const ProfileCard = memo(
   ({
     item,
+    index,
     active,
     updating,
+    batchMode,
+    selected,
+    onToggleSelect,
     onSelect,
     onEditInfo,
     onEditFile,
@@ -41,8 +57,12 @@ const ProfileCard = memo(
     protectedItem,
   }: {
     item: IProfileItem
+    index: number
     active: boolean
     updating: boolean
+    batchMode: boolean
+    selected: boolean
+    onToggleSelect: () => void
     onSelect: () => void
     onEditInfo: () => void
     onEditFile: () => void
@@ -51,37 +71,68 @@ const ProfileCard = memo(
     onMenu: React.MouseEventHandler<HTMLElement>
     protectedItem: boolean
   }) => {
-    const text = useSurgeText()
-    const zh = useSurgeChinese()
+    const { t } = useTranslation()
     const quota = profileQuota(item)
     const isRemote = item.type === 'remote'
     const host = profileHost(item)
-    const updated = formatRelativeSeconds(item.updated, zh)
+    const updated = formatRelativeSeconds(item.updated)
+    const [element, setElement] = useState<Element | null>(null)
+    const handleRef = useRef<HTMLButtonElement | null>(null)
+    const { isDragging } = useSortable({
+      id: item.uid ?? '',
+      index,
+      element,
+      handle: handleRef,
+      disabled: batchMode,
+    })
 
     return (
       <div
+        ref={setElement}
         onContextMenu={onMenu}
-        className={`cs-profile-card${active ? ' cs-active' : ''}`}
+        className={`cs-profile-card${active ? ' cs-active' : ''}${isDragging ? ' cs-dragging' : ''}${batchMode && selected ? ' cs-selected' : ''}`}
       >
         <div className="cs-pc-head">
-          <div>
-            <div className="cs-pc-title">
-              {item.name || text('未命名配置', 'Untitled profile')}
-              <span
-                className={`cs-status-badge ${active ? 'cs-good' : 'cs-neutral'}`}
+          <div className="cs-pc-heading">
+            {batchMode ? (
+              <input
+                type="checkbox"
+                className="cs-pc-check"
+                checked={selected}
+                disabled={protectedItem}
+                aria-label={t('skin.common.profileSelect')}
+                onChange={onToggleSelect}
+              />
+            ) : (
+              <button
+                type="button"
+                className="cs-drag-handle"
+                ref={handleRef}
+                aria-label={t('skin.common.profileDrag')}
+                title={t('skin.common.profileDrag')}
               >
-                {active
-                  ? text('当前启用', 'Active')
-                  : isRemote
-                    ? text('备用', 'Standby')
-                    : text('本地', 'Local')}
-              </span>
-            </div>
-            <div className="cs-pc-host">
-              {host} ·{' '}
-              {isRemote
-                ? text('远程订阅', 'Remote')
-                : text('本地文件', 'Local file')}
+                <CsIcon name="grip" size={14} />
+              </button>
+            )}
+            <div>
+              <div className="cs-pc-title">
+                {item.name || t('skin.coolSlate.untitledProfile')}
+                <span
+                  className={`cs-status-badge ${active ? 'cs-good' : 'cs-neutral'}`}
+                >
+                  {active
+                    ? t('skin.common.active')
+                    : isRemote
+                      ? t('skin.coolSlate.standby')
+                      : t('profiles.modals.profileForm.types.local')}
+                </span>
+              </div>
+              <div className="cs-pc-host">
+                {host} ·{' '}
+                {isRemote
+                  ? t('profiles.modals.profileForm.types.remote')
+                  : t('skin.common.localProfileFile')}
+              </div>
             </div>
           </div>
           <span className="cs-rule-text">{updated}</span>
@@ -100,30 +151,24 @@ const ProfileCard = memo(
             </div>
             <div className="cs-quota-meta">
               <span>
-                {text('已用', 'Used')} {formatBytes(quota.used)} /{' '}
+                {t('skin.coolSlate.used')} {formatBytes(quota.used)} /{' '}
                 {formatBytes(quota.total)}
               </span>
               <span>
                 {quota.expireDays !== null
-                  ? text(
-                      `剩余 ${formatBytes(quota.total - quota.used)} · ${quota.expireDays} 天后到期`,
-                      `${formatBytes(quota.total - quota.used)} left · ${quota.expireDays}d`,
-                    )
-                  : text('长期有效', 'No expiry')}
+                  ? t('skin.common.quotaLeft', {
+                      left: formatBytes(quota.total - quota.used),
+                      n: quota.expireDays,
+                    })
+                  : t('skin.coolSlate.noExpiry')}
               </span>
             </div>
           </div>
         ) : (
           <div className="cs-pc-note">
             {isRemote
-              ? text(
-                  '该订阅未返回流量配额信息',
-                  'This subscription reports no traffic quota',
-                )
-              : text(
-                  '本地配置不消耗远程流量配额',
-                  'Local profiles do not consume remote quota',
-                )}
+              ? t('skin.coolSlate.noQuotaDetail')
+              : t('skin.coolSlate.localQuotaHint')}
           </div>
         )}
 
@@ -131,7 +176,7 @@ const ProfileCard = memo(
           <div className="cs-pc-action-btns">
             {!active ? (
               <button type="button" className="cs-tiny-btn" onClick={onSelect}>
-                {text('启用', 'Activate')}
+                {t('skin.common.profileUse')}
               </button>
             ) : null}
             {isRemote ? (
@@ -141,14 +186,16 @@ const ProfileCard = memo(
                 disabled={updating}
                 onClick={onUpdate}
               >
-                {updating ? text('更新中', 'Updating') : text('更新', 'Update')}
+                {updating
+                  ? t('skin.common.updating')
+                  : t('settings.modals.update.actions.update')}
               </button>
             ) : null}
             <button type="button" className="cs-tiny-btn" onClick={onEditFile}>
-              {text('YAML', 'YAML')}
+              {t('skin.coolSlate.yaml')}
             </button>
             <button type="button" className="cs-tiny-btn" onClick={onEditInfo}>
-              {text('信息', 'Info')}
+              {t('skin.coolSlate.info')}
             </button>
             <button
               type="button"
@@ -156,7 +203,7 @@ const ProfileCard = memo(
               aria-haspopup="menu"
               onClick={onMenu}
             >
-              {text('更多', 'More')}
+              {t('skin.common.profileMore')}
             </button>
             <button
               type="button"
@@ -164,13 +211,13 @@ const ProfileCard = memo(
               disabled={protectedItem}
               onClick={onDelete}
             >
-              {text('删除', 'Delete')}
+              {t('shared.actions.delete')}
             </button>
           </div>
           <span className="cs-rule-text">
             {isRemote
-              ? text('远程订阅', 'Remote')
-              : text('本地 YAML', 'Local YAML')}
+              ? t('profiles.modals.profileForm.types.remote')
+              : t('skin.coolSlate.localYaml')}
           </span>
         </div>
       </div>
@@ -180,7 +227,7 @@ const ProfileCard = memo(
 
 const CsProfileImportBar = memo(
   ({ onEnhance }: { onEnhance: (failure?: string) => Promise<boolean> }) => {
-    const text = useSurgeText()
+    const { t } = useTranslation()
     const [url, setUrl] = useState('')
     const [importing, setImporting] = useState(false)
 
@@ -188,9 +235,7 @@ const CsProfileImportBar = memo(
       const submittedUrl = url.trim()
       if (!submittedUrl || importing) return
       if (!isValidUrl(submittedUrl)) {
-        showNotice.error(
-          text('请输入合法的订阅链接', 'Enter a valid profile URL'),
-        )
+        showNotice.error(t('skin.common.profileImportInvalid'))
         return
       }
       setImporting(true)
@@ -199,18 +244,13 @@ const CsProfileImportBar = memo(
         setUrl((currentValue) =>
           currentValue.trim() === submittedUrl ? '' : currentValue,
         )
-        await onEnhance(
-          text(
-            '订阅已导入，但配置校验/激活失败，请检查配置内容',
-            'Profile imported, but validation/activation failed — check the profile',
-          ),
-        )
+        await onEnhance(t('skin.coolSlate.profileImportedFailed'))
       } catch (error) {
         showNotice.error(error)
       } finally {
         setImporting(false)
       }
-    }, [importing, onEnhance, text, url])
+    }, [importing, onEnhance, t, url])
 
     const onPaste = useCallback(async () => {
       try {
@@ -236,10 +276,7 @@ const CsProfileImportBar = memo(
               event.preventDefault()
               void onImport()
             }}
-            placeholder={text(
-              '粘贴 Clash / Mihomo YAML 订阅链接，或直接将 .yaml 文件拖入下方...',
-              'Paste a Clash / Mihomo YAML URL, or drop a .yaml file below...',
-            )}
+            placeholder={t('skin.coolSlate.importPlaceholder')}
           />
           <button
             type="button"
@@ -248,7 +285,7 @@ const CsProfileImportBar = memo(
               void onPaste()
             }}
           >
-            {text('剪贴板粘贴', 'Paste')}
+            {t('profiles.page.importForm.actions.paste')}
           </button>
           <button
             type="button"
@@ -258,7 +295,7 @@ const CsProfileImportBar = memo(
               void onImport()
             }}
           >
-            {text('导入订阅', 'Import')}
+            {t('profiles.page.actions.import')}
           </button>
         </div>
       </div>
@@ -267,7 +304,7 @@ const CsProfileImportBar = memo(
 )
 
 export const Profiles = () => {
-  const text = useSurgeText()
+  const { t } = useTranslation()
   const operations = useProfileOperations()
   const {
     open,
@@ -278,16 +315,26 @@ export const Profiles = () => {
     reactivating,
     updatingIds,
     updateOne,
+    forceRefresh,
+    forceRefreshing,
+    reorder,
+    deleteBatch,
   } = operations
   const updatingSet = useMemo(() => new Set(updatingIds), [updatingIds])
   const [pendingDelete, setPendingDelete] = useState<IProfileItem | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [updatingAll, setUpdatingAll] = useState(false)
+  const [batchMode, setBatchMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false)
+  const [batchDeleting, setBatchDeleting] = useState(false)
+  const [logsOpen, setLogsOpen] = useState(false)
+  const [dndRevision, setDndRevision] = useState(0)
 
   const batchInFlightRef = useRef(false)
   const deleteInFlightRef = useRef(false)
 
-  const { profiles, current, mutateProfiles } = useProfiles()
+  const { profiles, current, mutateProfiles, error, isStale } = useProfiles()
   const { data: runtimeLogs = {} } = useQuery({
     queryKey: ['getRuntimeLogs'],
     queryFn: getRuntimeLogs,
@@ -296,25 +343,102 @@ export const Profiles = () => {
   const items = (profiles?.items ?? []).filter(
     (item) => item?.type === 'local' || item?.type === 'remote',
   )
+  const currentUid = profiles?.current
+  const pendingSwitchUid = profileSwitch?.profile
+  const selectableItems = items.filter(
+    (item) =>
+      item.uid && item.uid !== currentUid && item.uid !== pendingSwitchUid,
+  )
+  const allSelectableSelected =
+    selectableItems.length > 0 &&
+    selectableItems.every((item) => selectedIds.has(item.uid ?? ''))
   const profileLogs = runtimeLogs
   const scriptFailed = (profileLogs.Script ?? []).some(
     ([level]) => level === 'exception',
   )
+  const staleData = Boolean(error || isStale)
+
+  const toggleProfileSelection = useCallback((uid: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(uid)) next.delete(uid)
+      else next.add(uid)
+      return next
+    })
+  }, [])
+
+  const toggleBatchMode = useCallback(() => {
+    setBatchMode((prev) => !prev)
+    setSelectedIds(new Set())
+  }, [])
+
+  const handleProfileDragEnd = useCallback(
+    async (event: DragEndEvent) => {
+      const { operation, canceled } = event
+      const { source, target } = operation
+      if (canceled || !target || !isSortable(source)) return
+
+      const { index: newIndex, initialIndex: oldIndex } = source.sortable
+      const activeId = items[oldIndex]?.uid
+      if (activeId !== source.id) {
+        setDndRevision((revision) => revision + 1)
+        return
+      }
+      if (newIndex < 0 || newIndex >= items.length || oldIndex === newIndex) {
+        return
+      }
+      const overId = items[newIndex]?.uid
+      if (!activeId || !overId || activeId === overId) return
+      if (!(await reorder(activeId, overId))) {
+        setDndRevision((revision) => revision + 1)
+      }
+    },
+    [items, reorder],
+  )
+
+  const toggleSelectAll = useCallback(() => {
+    setSelectedIds((prev) => {
+      const allSelected =
+        selectableItems.length > 0 &&
+        selectableItems.every((item) => prev.has(item.uid ?? ''))
+      if (allSelected) return new Set()
+      return new Set(
+        selectableItems
+          .map((item) => item.uid ?? '')
+          .filter((uid) => uid !== ''),
+      )
+    })
+  }, [selectableItems])
+
+  const confirmBatchDeleteAction = useCallback(async () => {
+    if (batchDeleting) return
+    setBatchDeleting(true)
+    try {
+      const result = await deleteBatch([...selectedIds])
+      const removed = new Set([...result.deleted, ...result.skipped])
+      if (!result.failed && result.skipped.length === 0) {
+        setSelectedIds(new Set())
+        setBatchMode(false)
+      } else {
+        setSelectedIds(
+          (prev) => new Set([...prev].filter((uid) => !removed.has(uid))),
+        )
+      }
+      setConfirmBatchDelete(false)
+    } finally {
+      setBatchDeleting(false)
+    }
+  }, [batchDeleting, deleteBatch, selectedIds])
 
   useEffect(() => {
     const importFiles = async (paths: string[]) => {
       let succeeded = 0
       let failed = 0
       for (const file of paths) {
-        const name = file.split(/\/|\\/).pop() ?? text('新配置', 'New Profile')
+        const name = file.split(/\/|\\/).pop() ?? t('skin.common.newProfile')
         if (!file.endsWith('.yaml') && !file.endsWith('.yml')) {
           failed += 1
-          showNotice.warning(
-            text(
-              `${name}：仅支持 .yaml / .yml 配置文件`,
-              `${name}: only .yaml / .yml files are supported`,
-            ),
-          )
+          showNotice.warning(t('skin.common.onlyYamlImport', { name }))
           continue
         }
         try {
@@ -343,19 +467,11 @@ export const Profiles = () => {
       await mutateProfiles()
       if (failed > 0 || succeeded === 0) {
         showNotice.warning(
-          text(
-            `导入完成：成功 ${succeeded} 个，失败 ${failed} 个`,
-            `Import finished: ${succeeded} succeeded, ${failed} failed`,
-          ),
+          t('skin.common.importFinished', { succeeded, failed }),
         )
       }
       if (succeeded > 0) {
-        await onEnhance(
-          text(
-            '文件已导入，但配置校验/激活失败，请检查 YAML 内容',
-            'Files imported, but validation/activation failed — check the YAML',
-          ),
-        )
+        await onEnhance(t('skin.coolSlate.filesImportedFailed'))
       }
     }
 
@@ -372,7 +488,7 @@ export const Profiles = () => {
     return () => {
       void unlisten.then((cleanup) => cleanup?.()).catch(console.warn)
     }
-  }, [mutateProfiles, onEnhance, text])
+  }, [mutateProfiles, onEnhance, t])
 
   const onUpdateAll = useCallback(async () => {
     if (batchInFlightRef.current) return
@@ -380,9 +496,7 @@ export const Profiles = () => {
       .filter((item) => item.type === 'remote' && item.uid)
       .map((item) => String(item.uid))
     if (targets.length === 0) {
-      showNotice.info(
-        text('没有需要更新的远程订阅', 'No remote profiles to update'),
-      )
+      showNotice.info(t('skin.coolSlate.noRemoteProfiles'))
       return
     }
     batchInFlightRef.current = true
@@ -396,47 +510,34 @@ export const Profiles = () => {
       }
       if (failed === 0) {
         showNotice.success(
-          text(
-            `已更新 ${succeeded} 个远程订阅`,
-            `Updated ${succeeded} profiles`,
-          ),
+          t('skin.common.updatedProfiles', { n: succeeded }),
           2500,
         )
       } else if (succeeded > 0) {
         showNotice.warning(
-          text(
-            `部分订阅更新失败：成功 ${succeeded}，失败 ${failed}`,
-            `Partial update failure: ${succeeded} succeeded, ${failed} failed`,
-          ),
+          t('skin.common.partialUpdateFailure', { succeeded, failed }),
         )
       } else {
-        showNotice.error(
-          text(
-            `全部订阅更新失败（${failed} 个）`,
-            `All ${failed} profile updates failed`,
-          ),
-        )
+        showNotice.error(t('skin.common.allUpdatesFailed', { n: failed }))
       }
     } finally {
       batchInFlightRef.current = false
       setUpdatingAll(false)
     }
-  }, [items, text, updateOne])
+  }, [items, t, updateOne])
 
   const confirmDelete = useCallback(async () => {
     const uid = pendingDelete?.uid
     if (!uid || deleteInFlightRef.current) return
     if (uid === profiles?.current || uid === getProfileSwitch()?.profile) {
-      showNotice.warning(
-        text('无法删除当前配置', 'Cannot delete the active profile'),
-      )
+      showNotice.warning(t('skin.common.deleteProfileActive'))
       setPendingDelete(null)
       return
     }
     deleteInFlightRef.current = true
     setDeleting(true)
     try {
-      await mutate(() => deleteProfile(uid), {
+      await mutate(() => deleteProfile(uid, true), {
         id: 'delete-profile',
         errorNotice: false,
       })
@@ -448,111 +549,170 @@ export const Profiles = () => {
       deleteInFlightRef.current = false
       setDeleting(false)
     }
-  }, [mutateProfiles, pendingDelete?.uid, profiles, text])
+  }, [mutateProfiles, pendingDelete?.uid, profiles, t])
 
   return (
     <>
       <SurgeTopbar
-        title={text('订阅配置', 'Profiles')}
-        meta={text(
-          `${items.length} 个配置 · 2 项全局扩展`,
-          `${items.length} profiles · 2 global extensions`,
-        )}
+        title={t('skin.nav.profiles')}
+        meta={
+          batchMode
+            ? `${t('profiles.page.batch.summary.selected')} ${selectedIds.size} ${t('profiles.page.batch.summary.items')}`
+            : t('skin.common.profilesSummary', { n: items.length })
+        }
       >
+        {batchMode ? (
+          <>
+            <span className="cs-panel-meta cs-mono">
+              {t('profiles.page.batch.summary.selected')} {selectedIds.size}{' '}
+              {t('profiles.page.batch.summary.items')}
+            </span>
+            <button
+              type="button"
+              className="cs-ghost-btn"
+              disabled={selectableItems.length === 0}
+              onClick={toggleSelectAll}
+            >
+              {allSelectableSelected
+                ? t('profiles.page.batch.actions.deselectAll')
+                : t('profiles.page.batch.actions.selectAll')}
+            </button>
+            <button
+              type="button"
+              className="cs-ghost-btn cs-danger"
+              disabled={selectedIds.size === 0}
+              onClick={() => setConfirmBatchDelete(true)}
+            >
+              <CsIcon name="trash" size={13} strokeWidth={1.9} />
+              {t('profiles.page.batch.actions.delete')}
+            </button>
+            <button
+              type="button"
+              className="cs-ghost-btn cs-active"
+              onClick={toggleBatchMode}
+            >
+              {t('profiles.page.batch.actions.done')}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="cs-ghost-btn cs-icon-only"
+              title={t('profiles.page.batch.title')}
+              aria-label={t('profiles.page.batch.title')}
+              onClick={toggleBatchMode}
+            >
+              <CsIcon name="columns" size={13} strokeWidth={1.9} />
+            </button>
+            <button
+              type="button"
+              className="cs-ghost-btn"
+              title={t('skin.coolSlate.openCreateHint')}
+              onClick={() => open({ kind: 'info' })}
+            >
+              {t('skin.coolSlate.newLocalProfile')}
+            </button>
+            <button
+              type="button"
+              className="cs-ghost-btn"
+              disabled={reactivating || !!profileSwitch}
+              onClick={reactivate}
+            >
+              {t('skin.common.profileReactivate')}
+            </button>
+            <button
+              type="button"
+              className="cs-ghost-btn"
+              disabled={updatingAll}
+              onClick={() => {
+                void onUpdateAll()
+              }}
+            >
+              <CsIcon name="refresh" size={13} strokeWidth={1.9} />
+              {updatingAll
+                ? t('skin.common.updating')
+                : t('proxies.page.provider.actions.updateAll')}
+            </button>
+          </>
+        )}
         <button
           type="button"
-          className="cs-ghost-btn"
-          title={text(
-            '打开新建配置对话框（支持选择本地类型）',
-            'Open the create dialog (local type supported)',
-          )}
-          onClick={() => open({ kind: 'info' })}
-        >
-          {text('新建本地配置', 'New local profile')}
-        </button>
-        <button
-          type="button"
-          className="cs-ghost-btn"
-          disabled={reactivating || !!profileSwitch}
-          onClick={reactivate}
-        >
-          {text('重新激活', 'Reactivate')}
-        </button>
-        <button
-          type="button"
-          className="cs-ghost-btn"
-          disabled={updatingAll}
+          className={`cs-ghost-btn${staleData ? ' cs-active' : ''}`}
+          title={t('profiles.page.feedback.tooltips.forceRefreshStaleData')}
+          disabled={forceRefreshing}
           onClick={() => {
-            void onUpdateAll()
+            void forceRefresh()
           }}
         >
           <CsIcon name="refresh" size={13} strokeWidth={1.9} />
-          {updatingAll
-            ? text('更新中...', 'Updating...')
-            : text('更新全部订阅', 'Update all')}
+          {forceRefreshing
+            ? t('skin.coolSlate.refreshing')
+            : t('skin.common.forceRefresh')}
         </button>
       </SurgeTopbar>
 
       <div className="cs-workspace">
         <CsProfileImportBar onEnhance={onEnhance} />
 
-        <div className="cs-profiles-grid">
-          {items.map((item) => {
-            const uid = item.uid ?? ''
-            return (
-              <ProfileCard
-                key={item.uid ?? item.name}
-                item={item}
-                active={current?.uid === item.uid}
-                updating={updatingSet.has(uid)}
-                onSelect={() => {
-                  if (item.uid) selectProfile(item.uid, false, current?.uid)
-                }}
-                onEditInfo={() => open({ kind: 'info', item })}
-                onEditFile={() => open({ kind: 'profile', item })}
-                onUpdate={() => {
-                  if (item.uid) void updateOne(item.uid, true)
-                }}
-                onDelete={() => setPendingDelete(item)}
-                onMenu={(e) => menu(item, e)}
-                protectedItem={
-                  item.uid === profiles?.current ||
-                  item.uid === profileSwitch?.profile
-                }
-              />
-            )
-          })}
-          <button
-            type="button"
-            className="cs-drop-card"
-            onClick={() => open({ kind: 'info' })}
-          >
-            <CsIcon name="cloudUp" size={22} strokeWidth={1.6} />
-            <span className="cs-drop-title">
-              {text(
-                '拖入本地 .yaml / .yml 配置文件',
-                'Drop a local .yaml / .yml profile here',
-              )}
-            </span>
-            <span className="cs-drop-sub">
-              {text(
-                '或点击创建空白本地配置',
-                'or click to create an empty local profile',
-              )}
-            </span>
-          </button>
-        </div>
+        <DragDropProvider
+          key={dndRevision}
+          sensors={[profilePointerSensor, KeyboardSensor]}
+          onDragEnd={handleProfileDragEnd}
+        >
+          <div className="cs-profiles-grid">
+            {items.map((item, index) => {
+              const uid = item.uid ?? ''
+              return (
+                <ProfileCard
+                  key={item.uid ?? item.name}
+                  item={item}
+                  index={index}
+                  active={current?.uid === item.uid}
+                  updating={updatingSet.has(uid)}
+                  batchMode={batchMode}
+                  selected={selectedIds.has(uid)}
+                  onToggleSelect={() => toggleProfileSelection(uid)}
+                  onSelect={() => {
+                    if (item.uid) selectProfile(item.uid, false, current?.uid)
+                  }}
+                  onEditInfo={() => open({ kind: 'info', item })}
+                  onEditFile={() => open({ kind: 'profile', item })}
+                  onUpdate={() => {
+                    if (item.uid) void updateOne(item.uid, true)
+                  }}
+                  onDelete={() => setPendingDelete(item)}
+                  onMenu={(e) => menu(item, e)}
+                  protectedItem={
+                    item.uid === profiles?.current ||
+                    item.uid === profileSwitch?.profile
+                  }
+                />
+              )
+            })}
+            <button
+              type="button"
+              className="cs-drop-card"
+              onClick={() => open({ kind: 'info' })}
+            >
+              <CsIcon name="cloudUp" size={22} strokeWidth={1.6} />
+              <span className="cs-drop-title">
+                {t('skin.coolSlate.dropProfileHint')}
+              </span>
+              <span className="cs-drop-sub">
+                {t('skin.coolSlate.createLocalDraftHint')}
+              </span>
+            </button>
+          </div>
+        </DragDropProvider>
 
         <div className="cs-panel">
           <div className="cs-panel-header cs-bordered">
             <span className="cs-panel-title">
-              {text('全局扩展与运行时配置', 'Global extensions & runtime')}
+              {t('skin.coolSlate.globalExtensions')}
             </span>
             <span className="cs-panel-meta">
-              {text(
-                '对所有订阅统一追加覆写与脚本处理',
-                'Applied to every profile after merging',
-              )}
+              {t('skin.coolSlate.globalMergeNote')}
             </span>
           </div>
           <div>
@@ -563,26 +723,36 @@ export const Profiles = () => {
                 </span>
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    {text('全局扩展配置', 'Global merge')}
+                    {t('skin.coolSlate.globalMerge')}
                   </div>
                   <div className="cs-set-desc">
-                    {text(
-                      '统一覆写 DNS、TUN 栈与自定义分流规则',
-                      'Overrides DNS, TUN stack and custom routing rules',
-                    )}
+                    {t('skin.coolSlate.globalMergeHelp')}
                   </div>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span className="cs-status-badge cs-good">
-                  {text('已生效', 'Active')}
+                  {t('skin.common.active')}
                 </span>
                 <button
                   type="button"
                   className="cs-ghost-btn"
                   onClick={() => open({ kind: 'global-merge' })}
                 >
-                  {text('编辑', 'Edit')}
+                  {t('shared.actions.edit')}
+                </button>
+                <button
+                  type="button"
+                  className="cs-ghost-btn"
+                  onClick={() => {
+                    void mutate(() => viewProfile('Merge'), {
+                      id: 'view-profile',
+                      errorNotice: false,
+                    }).catch(showNotice.error)
+                  }}
+                >
+                  <CsIcon name="file" size={13} strokeWidth={1.9} />
+                  {t('profiles.components.menu.openFile')}
                 </button>
               </div>
             </div>
@@ -594,13 +764,10 @@ export const Profiles = () => {
                 </span>
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    {text('全局扩展脚本', 'Global script')}
+                    {t('skin.coolSlate.globalScript')}
                   </div>
                   <div className="cs-set-desc">
-                    {text(
-                      '动态注入策略组与节点正则筛选',
-                      'Dynamically transforms groups and nodes',
-                    )}
+                    {t('skin.coolSlate.globalScriptHelp')}
                   </div>
                 </div>
               </div>
@@ -609,15 +776,36 @@ export const Profiles = () => {
                   className={`cs-status-badge ${scriptFailed ? 'cs-bad' : 'cs-good'}`}
                 >
                   {scriptFailed
-                    ? text('执行异常', 'Failed')
-                    : text('运行正常', 'Healthy')}
+                    ? t('skin.coolSlate.scriptFailed')
+                    : t('skin.coolSlate.healthy')}
                 </span>
                 <button
                   type="button"
                   className="cs-ghost-btn"
                   onClick={() => open({ kind: 'global-script' })}
                 >
-                  {text('编辑脚本', 'Edit script')}
+                  {t('skin.coolSlate.editScript')}
+                </button>
+                <button
+                  type="button"
+                  className="cs-ghost-btn"
+                  onClick={() => {
+                    void mutate(() => viewProfile('Script'), {
+                      id: 'view-profile',
+                      errorNotice: false,
+                    }).catch(showNotice.error)
+                  }}
+                >
+                  <CsIcon name="file" size={13} strokeWidth={1.9} />
+                  {t('profiles.components.menu.openFile')}
+                </button>
+                <button
+                  type="button"
+                  className="cs-ghost-btn"
+                  onClick={() => setLogsOpen(true)}
+                >
+                  <CsIcon name="terminal" size={13} strokeWidth={1.9} />
+                  {t('profiles.modals.logViewer.title')}
                 </button>
               </div>
             </div>
@@ -629,13 +817,10 @@ export const Profiles = () => {
                 </span>
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    {text('运行时最终配置', 'Runtime YAML')}
+                    {t('skin.coolSlate.runtimeYaml')}
                   </div>
                   <div className="cs-set-desc">
-                    {text(
-                      '查看合并订阅、覆写与脚本后实际提交给 Mihomo 内核的完整配置',
-                      'Inspect the configuration finally submitted to the Mihomo core',
-                    )}
+                    {t('skin.coolSlate.runtimeYamlHelp')}
                   </div>
                 </div>
               </div>
@@ -644,7 +829,7 @@ export const Profiles = () => {
                 className="cs-ghost-btn"
                 onClick={() => open({ kind: 'runtime' })}
               >
-                {text('预览配置', 'Preview')}
+                {t('skin.coolSlate.preview')}
               </button>
             </div>
           </div>
@@ -657,18 +842,11 @@ export const Profiles = () => {
         current={profiles?.current}
         onDelete={setPendingDelete}
         onChange={() => void mutateProfiles().catch(showNotice.error)}
-        onEnhance={() =>
-          void onEnhance(
-            text(
-              '文件已保存，但配置验证/生效失败',
-              'File saved, but profile validation/activation failed',
-            ),
-          )
-        }
+        onEnhance={() => void onEnhance(t('skin.coolSlate.scriptSavedFailed'))}
       />
       <CsModal
         open={!!pendingDelete}
-        title={text('删除配置', 'Delete profile')}
+        title={t('skin.coolSlate.deleteProfile')}
         onClose={() => {
           if (!deleting) setPendingDelete(null)
         }}
@@ -679,24 +857,75 @@ export const Profiles = () => {
               disabled={deleting}
               onClick={() => setPendingDelete(null)}
             >
-              {text('取消', 'Cancel')}
+              {t('shared.actions.cancel')}
             </button>
             <button
               className="cs-tiny-btn cs-danger"
               disabled={deleting}
               onClick={confirmDelete}
             >
-              {text('删除', 'Delete')}
+              {t('shared.actions.delete')}
             </button>
           </>
         }
       >
         <p>
-          {text(
-            `确定删除配置「${pendingDelete?.name ?? ''}」吗？本地文件与相关设置将被移除，此操作不可撤销。`,
-            `Delete "${pendingDelete?.name ?? ''}"? Its local file and related settings will be removed permanently.`,
-          )}
+          {t('skin.common.deleteProfileConfirm', {
+            name: pendingDelete?.name ?? '',
+          })}
         </p>
+      </CsModal>
+      <CsModal
+        open={confirmBatchDelete}
+        title={t('profiles.page.batch.actions.delete')}
+        onClose={() => {
+          if (!batchDeleting) setConfirmBatchDelete(false)
+        }}
+        footer={
+          <>
+            <button
+              type="button"
+              className="cs-ghost-btn"
+              disabled={batchDeleting}
+              onClick={() => setConfirmBatchDelete(false)}
+            >
+              {t('shared.actions.cancel')}
+            </button>
+            <button
+              type="button"
+              className="cs-tiny-btn cs-danger"
+              disabled={batchDeleting}
+              onClick={() => {
+                void confirmBatchDeleteAction()
+              }}
+            >
+              {t('shared.actions.delete')}
+            </button>
+          </>
+        }
+      >
+        <p>{t('skin.common.batchDeleteTitle', { n: selectedIds.size })}</p>
+      </CsModal>
+      <CsModal
+        open={logsOpen}
+        size={700}
+        title={t('profiles.modals.logViewer.title')}
+        onClose={() => setLogsOpen(false)}
+        footer={
+          <button
+            type="button"
+            className="cs-ghost-btn"
+            onClick={() => setLogsOpen(false)}
+          >
+            {t('shared.actions.close')}
+          </button>
+        }
+      >
+        <pre className="cs-log-pre">
+          {profileLogs.Script?.map(
+            ([level, line]) => `[${logLevelLabel(level, t)}] ${line}`,
+          ).join('\n') || t('shared.statuses.empty')}
+        </pre>
       </CsModal>
     </>
   )

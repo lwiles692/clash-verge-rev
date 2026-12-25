@@ -175,7 +175,7 @@
           "copyEnvType": "Salin Jenis Env",
           "startPage": "Halaman Mulai",
           "startupScript": "Skrip Startup",
-          "skinCenter": "Skin Center",
+          "skinCenter": "Pusat Kulit",
           "themeSetting": "Pengaturan Tema",
           "layoutSetting": "Pengaturan Tata Letak",
           "misc": "Lain-lain",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "Pusat Kulit",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "Kulit Bawaan",
+          "custom": "Kulit Kustom"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "Bawaan",
+          "custom": "Kustom",
+          "active": "Aktif"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "Kulit Baru",
+          "import": "Impor Kulit",
+          "apply": "Terapkan",
+          "applied": "Sedang Dipakai",
+          "duplicate": "Duplikat sebagai Kustom",
+          "edit": "Sunting",
+          "export": "Ekspor",
+          "delete": "Hapus",
+          "editCss": "Sunting CSS",
+          "applying": "Menerapkan",
+          "retry": "Coba lagi"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "Kulit aktif adalah dasar tampilan; opsi kustom di Pengaturan Tema dilapiskan di atasnya sebagai penyesuaian lokal."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "Belum ada kulit kustom. Duplikat kulit bawaan atau impor paket kulit JSON."
         },
         "builtinSkins": {
           "classic": {
             "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "description": "Tampilan bawaan Clash Verge Rev"
           },
           "warmPaper": {
             "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "description": "Kanvas putih gading hangat dengan kartu bersudut lembut dan kontras yang tenang"
           },
           "coolSlate": {
             "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "description": "Permukaan slate bersih di mode terang dan presisi grafit pekat di mode gelap"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "ID Kulit",
+          "name": "Nama",
+          "description": "Deskripsi",
+          "author": "Penulis",
+          "version": "Versi",
+          "cardRadius": "Radius Kartu",
+          "sidebarWidth": "Lebar Sidebar",
+          "fontFamily": "Keluarga Font",
+          "layoutPreset": "Preset Tata Letak",
+          "customCss": "CSS Kustom",
+          "primaryColor": "Warna Utama",
+          "secondaryColor": "Warna Sekunder",
+          "primaryText": "Teks Utama",
+          "secondaryText": "Teks Sekunder",
+          "infoColor": "Warna Info",
+          "errorColor": "Warna Kesalahan",
+          "warningColor": "Warna Peringatan",
+          "successColor": "Warna Sukses",
+          "backgroundColor": "Warna Latar",
+          "surfaceColor": "Warna Permukaan",
+          "sidebarColor": "Warna Sidebar",
+          "dividerColor": "Warna Pemisah",
+          "selectionColor": "Warna Pilihan",
+          "scrollerColor": "Warna Penggulir",
+          "windowBorderColor": "Warna Batas Jendela"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "Terang",
+          "dark": "Gelap"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "Kulit Kustom Baru",
+          "titleEdit": "Sunting Kulit Kustom",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "Sunting CSS Kulit"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "huruf kecil, angka, - dan _",
+            "sidebarWidth": "Otomatis",
+            "fontFamily": "Bawaan sistem"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "ID kulit harus diawali huruf kecil atau angka dan hanya boleh berisi huruf kecil, angka, - dan _.",
+            "duplicateId": "ID kulit sudah ada.",
+            "nameRequired": "Nama wajib diisi.",
+            "cardRadius": "Radius kartu harus bilangan bulat antara 0 dan 32.",
+            "sidebarWidth": "Lebar sidebar harus bilangan bulat antara 160 dan 320.",
+            "invalidColor": "Warna harus memakai nilai hex (#RRGGBB), rgb()/rgba(), atau hsl()/hsla().",
+            "layoutPreset": "Preset tata letak harus Classic, Warm Paper, atau Cool Slate."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "Hapus Kulit Kustom",
+          "message": "Hapus \"{{name}}\"? Ini tidak dapat dibatalkan.",
+          "activeMessage": "Hapus \"{{name}}\"? Kulit ini sedang aktif dan akan kembali ke Classic."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "Kulit diterapkan.",
+          "saved": "Kulit disimpan.",
+          "deleted": "Kulit dihapus.",
+          "imported": "Kulit diimpor.",
+          "exported": "Kulit diekspor."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "Gagal memuat kulit."
         }
       },
       "theme": {

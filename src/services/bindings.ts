@@ -158,8 +158,8 @@ export const commands = {
     __TAURI_INVOKE<null>('reorder_profile', { activeId, overId }),
   updateProfile: (index: string, option: PrfOption_Deserialize | null) =>
     __TAURI_INVOKE<null>('update_profile', { index, option }),
-  deleteProfile: (index: string) =>
-    __TAURI_INVOKE<null>('delete_profile', { index }),
+  deleteProfile: (index: string, protectCurrent: boolean | null) =>
+    __TAURI_INVOKE<null>('delete_profile', { index, protectCurrent }),
   readProfileFile: (index: string) =>
     __TAURI_INVOKE<string>('read_profile_file', { index }),
   saveProfileFile: (index: string, fileData: string | null) =>

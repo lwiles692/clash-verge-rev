@@ -1,17 +1,23 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   memo,
+  useCallback,
   useDeferredValue,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Rule } from 'tauri-plugin-mihomo-api'
 
+import type { SearchState } from '@/components/base'
 import { ProviderButton } from '@/components/rule/provider-button'
+import { usePageSearch } from '@/hooks/use-page-search'
 import { useAppRefreshers, useRulesData } from '@/providers/app-data-context'
+import { SkinSearchOptions } from '@/skins/shared/skin-search-options'
 import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
+import { buildRegex, compileStringMatcher } from '@/utils/search-matcher'
 
 import { useWpText } from './i18n'
 import { EmptyState, Icon, PageHeader } from './primitives'
@@ -81,7 +87,6 @@ interface IndexedRule {
   dotColor: string
   isNetwork: boolean
   isRuleSet: boolean
-  searchKey: string
 }
 
 const RuleTableRow = memo(
@@ -134,16 +139,26 @@ const RuleTableRow = memo(
 
 export const Rules = () => {
   const text = useWpText()
+  const { t } = useTranslation()
   const { rules } = useRulesData()
   const { refreshRules, refreshRuleProviders } = useAppRefreshers()
   const pageVisible = useSkinPageVisible()
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
+  const { searchState, match, onSearch } = usePageSearch('rules')
+  const [query, setQuery] = useState(searchState.text)
+  const deferredMatch = useDeferredValue(match)
   const [typeFilter, setTypeFilter] = useState('all')
   const [policyFilter, setPolicyFilter] = useState('all')
   const [typeSort, setTypeSort] = useState<'none' | 'asc' | 'desc'>('none')
   const scrollRef = useRef<HTMLDivElement>(null)
   const lastRefreshRef = useRef(0)
+
+  const updateSearch = useCallback(
+    (next: SearchState) => {
+      setQuery(next.text)
+      onSearch(compileStringMatcher(next.text, next).matcher, next)
+    },
+    [onSearch],
+  )
 
   useEffect(() => {
     if (!pageVisible) return
@@ -177,7 +192,6 @@ export const Rules = () => {
         dotColor: policyDot(proxy),
         isNetwork: typeLabel.startsWith('IP-') || typeLabel.includes('PORT'),
         isRuleSet: typeLabel === 'RULE-SET',
-        searchKey: `${payload} ${proxy} ${typeLabel}`.toLowerCase(),
       }
     }
 
@@ -191,13 +205,17 @@ export const Rules = () => {
   }, [rules])
 
   const rows = useMemo(() => {
-    const keyword = deferredQuery.trim().toLowerCase()
+    const searching = searchState.text.trim() !== ''
     let filtered = indexedRules
-    if (typeFilter !== 'all' || policyFilter !== 'all' || keyword) {
+    if (typeFilter !== 'all' || policyFilter !== 'all' || searching) {
       filtered = indexedRules.filter((entry) => {
         if (typeFilter !== 'all' && entry.typeLabel !== typeFilter) return false
         if (policyFilter !== 'all' && entry.proxy !== policyFilter) return false
-        if (keyword && !entry.searchKey.includes(keyword)) return false
+        if (searching && !deferredMatch(entry.payload)) {
+          if (!deferredMatch(entry.proxy) && !deferredMatch(entry.typeLabel)) {
+            return false
+          }
+        }
         return true
       })
     }
@@ -209,7 +227,14 @@ export const Rules = () => {
         (left, right) =>
           left.typeLabel.localeCompare(right.typeLabel) * direction,
       )
-  }, [deferredQuery, indexedRules, policyFilter, typeFilter, typeSort])
+  }, [
+    deferredMatch,
+    indexedRules,
+    policyFilter,
+    searchState.text,
+    typeFilter,
+    typeSort,
+  ])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -225,12 +250,18 @@ export const Rules = () => {
       : 0
 
   const filtersActive =
-    typeFilter !== 'all' || policyFilter !== 'all' || query.trim() !== ''
+    typeFilter !== 'all' ||
+    policyFilter !== 'all' ||
+    searchState.text.trim() !== ''
   const clearFilters = () => {
     setTypeFilter('all')
     setPolicyFilter('all')
-    setQuery('')
+    updateSearch({ ...searchState, text: '' })
   }
+  const regexInvalid =
+    searchState.useRegularExpression &&
+    searchState.text.length > 0 &&
+    !buildRegex(searchState.text, searchState.matchCase ? '' : 'i')
 
   return (
     <div className="content page-content-fill" style={{ paddingTop: 22 }}>
@@ -242,18 +273,24 @@ export const Rules = () => {
       />
       <div className="table-card">
         <div className="table-toolbar">
-          <div className="input-icon-wrap">
+          <div className="input-icon-wrap rule-search">
             <Icon name="search" />
             <input
               type="search"
               className="text-input text-input-sm"
-              style={{ inlineSize: 214, blockSize: 30 }}
               value={query}
               placeholder={text.rulesSearchPlaceholder}
               aria-label={text.rulesSearchPlaceholder}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) =>
+                updateSearch({ ...searchState, text: event.target.value })
+              }
             />
           </div>
+          <SkinSearchOptions
+            searchState={searchState}
+            onChange={updateSearch}
+            invalidRegex={regexInvalid}
+          />
           <select
             className="select-input select-input-sm"
             style={{ inlineSize: 142, blockSize: 28 }}
@@ -292,9 +329,9 @@ export const Rules = () => {
               {text.resetFilters}
             </button>
             <span className="count-text">
-              {text.ruleShownPrefix}
-              {rows.length}
-              {text.ruleShownSuffix}
+              {rows.length === 1
+                ? t('skin.common.ruleShownOne')
+                : t('skin.common.ruleShown', { n: rows.length })}
             </span>
           </div>
         </div>

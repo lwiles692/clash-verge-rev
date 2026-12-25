@@ -22,10 +22,12 @@ export function SkinSequenceEditor({
   item,
   ...props
 }: EditorProps & { kind: SequenceKind; item: IProfileItem }) {
-  const { t, i18n } = useTranslation()
-  const categories = i18n.language.startsWith('zh')
-    ? { prepend: '前置', append: '后置', original: '原始' }
-    : null
+  const { t } = useTranslation()
+  const categories: Record<string, string> = {
+    prepend: t('skin.helpers.categories.prepend'),
+    append: t('skin.helpers.categories.append'),
+    original: t('skin.helpers.categories.original'),
+  }
   const draft = useSequenceDraft<Entry>(
     props.uid,
     normalizeSequence,
@@ -133,7 +135,7 @@ export function SkinSequenceEditor({
                 return (
                   <div className="skin-sequence-row">
                     <small className="skin-hint">
-                      {categories?.[row.category] ?? row.category}
+                      {categories[row.category] ?? row.category}
                     </small>
                     <span
                       style={{

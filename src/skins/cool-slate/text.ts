@@ -1,23 +1,9 @@
-import { useCallback } from 'react'
-import { useTranslation } from 'react-i18next'
+import dayjs from 'dayjs'
 import type { Rule } from 'tauri-plugin-mihomo-api'
 
 import { parseTimestampMs } from '@/skins/shared/connection-summary'
 import { formatSpeed } from '@/skins/shared/format'
 import { isValidUrl } from '@/utils/network'
-
-export const useSurgeChinese = () => {
-  const { i18n } = useTranslation()
-  return (i18n.language ?? '').toLowerCase().startsWith('zh')
-}
-
-export const useSurgeText = () => {
-  const zh = useSurgeChinese()
-  return useCallback(
-    (chinese: string, english: string) => (zh ? chinese : english),
-    [zh],
-  )
-}
 
 export const splitSpeed = (bytesPerSecond: number) => {
   const [value, unit] = formatSpeed(bytesPerSecond).split(' ')
@@ -33,17 +19,9 @@ export const formatCompactCount = (value: number): string => {
 
 export const formatRelativeSeconds = (
   seconds: number | null | undefined,
-  zh: boolean,
 ): string => {
   if (!seconds) return '--'
-  const elapsedMs = Date.now() - seconds * 1000
-  if (elapsedMs < 60_000) return zh ? '刚刚' : 'just now'
-  const minutes = Math.floor(elapsedMs / 60_000)
-  if (minutes < 60) return zh ? `${minutes} 分钟前` : `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return zh ? `${hours} 小时前` : `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  return zh ? `${days} 天前` : `${days}d ago`
+  return dayjs(seconds * 1000).fromNow()
 }
 
 export const formatDuration = (
@@ -177,16 +155,6 @@ export const ruleBucket = (label: string): string => {
   if (label.includes('GEOIP')) return 'GEOIP'
   if (label === 'MATCH') return 'MATCH'
   return label
-}
-
-export const connectionTarget = (connection: IConnectionsItem): string => {
-  const host =
-    connection.metadata.host ||
-    connection.metadata.destinationIP ||
-    connection.metadata.remoteDestination ||
-    ''
-  const port = connection.metadata.destinationPort
-  return port ? `${host}:${port}` : host
 }
 
 export const reverseChains = (chains: readonly string[]): string[] =>

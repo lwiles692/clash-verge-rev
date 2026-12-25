@@ -175,7 +175,7 @@
           "copyEnvType": "نسخ نوع البيئة",
           "startPage": "صفحة البدء",
           "startupScript": "سكريبت بدء التشغيل",
-          "skinCenter": "Skin Center",
+          "skinCenter": "مركز السمات",
           "themeSetting": "إعدادات السمة",
           "layoutSetting": "إعدادات التخطيط",
           "misc": "متفرقات",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "مركز السمات",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "السمات المدمجة",
+          "custom": "السمات المخصّصة"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "مدمج",
+          "custom": "مخصّص",
+          "active": "نشط"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "سمة جديدة",
+          "import": "استيراد سمة",
+          "apply": "تطبيق",
+          "applied": "قيد الاستخدام",
+          "duplicate": "تكرار كسمة مخصّصة",
+          "edit": "تحرير",
+          "export": "تصدير",
+          "delete": "حذف",
+          "editCss": "تحرير CSS",
+          "applying": "جارٍ التطبيق",
+          "retry": "إعادة المحاولة"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "السمة النشطة هي أساس المظهر؛ تُضاف الخيارات المخصّصة في إعدادات السمة فوقها كتعديلات محلية."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "لا توجد سمات مخصّصة بعد. كرّر سمة مدمجة أو استورد حزمة سمة JSON."
         },
         "builtinSkins": {
           "classic": {
             "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "description": "مظهر Clash Verge Rev الافتراضي"
           },
           "warmPaper": {
             "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "description": "لوحة بيضاء دافئة مع بطاقات مستديرة ناعمة وتباين هادئ"
           },
           "coolSlate": {
             "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "description": "أسطح أردوازية واضحة في الوضع الفاتح ودقة جرافيت عميقة في الوضع الداكن"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "معرّف السمة",
+          "name": "الاسم",
+          "description": "الوصف",
+          "author": "المؤلف",
+          "version": "الإصدار",
+          "cardRadius": "زوايا البطاقة",
+          "sidebarWidth": "عرض الشريط الجانبي",
+          "fontFamily": "عائلة الخط",
+          "layoutPreset": "نمط التخطيط",
+          "customCss": "CSS مخصّص",
+          "primaryColor": "اللون الأساسي",
+          "secondaryColor": "اللون الثانوي",
+          "primaryText": "النص الأساسي",
+          "secondaryText": "النص الثانوي",
+          "infoColor": "لون المعلومات",
+          "errorColor": "لون الخطأ",
+          "warningColor": "لون التحذير",
+          "successColor": "لون النجاح",
+          "backgroundColor": "لون الخلفية",
+          "surfaceColor": "لون السطح",
+          "sidebarColor": "لون الشريط الجانبي",
+          "dividerColor": "لون الفاصل",
+          "selectionColor": "لون التحديد",
+          "scrollerColor": "لون شريط التمرير",
+          "windowBorderColor": "لون إطار النافذة"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "فاتح",
+          "dark": "داكن"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "سمة مخصّصة جديدة",
+          "titleEdit": "تحرير السمة المخصّصة",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "تحرير CSS السمة"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "أحرف لاتينية صغيرة وأرقام و - و _",
+            "sidebarWidth": "تلقائي",
+            "fontFamily": "افتراضي النظام"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "يجب أن يبدأ معرّف السمة بحرف لاتيني صغير أو رقم وأن يحتوي فقط على أحرف صغيرة وأرقام و - و _.",
+            "duplicateId": "معرّف السمة موجود بالفعل.",
+            "nameRequired": "الاسم مطلوب.",
+            "cardRadius": "يجب أن تكون زوايا البطاقة عددًا صحيحًا بين 0 و 32.",
+            "sidebarWidth": "يجب أن يكون عرض الشريط الجانبي عددًا صحيحًا بين 160 و 320.",
+            "invalidColor": "يجب أن تستخدم الألوان قيم hex (#RRGGBB) أو rgb()/rgba() أو hsl()/hsla().",
+            "layoutPreset": "يجب أن يكون نمط التخطيط Classic أو Warm Paper أو Cool Slate."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "حذف السمة المخصّصة",
+          "message": "حذف \"{{name}}\"؟ لا يمكن التراجع عن هذا.",
+          "activeMessage": "حذف \"{{name}}\"؟ هذه السمة نشطة حاليًا وسيتم الرجوع إلى Classic."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "تم تطبيق السمة.",
+          "saved": "تم حفظ السمة.",
+          "deleted": "تم حذف السمة.",
+          "imported": "تم استيراد السمة.",
+          "exported": "تم تصدير السمة."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "فشل تحميل السمات."
         }
       },
       "theme": {

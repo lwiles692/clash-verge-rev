@@ -175,7 +175,7 @@
           "copyEnvType": "Env Tipini Kopyala",
           "startPage": "Başlangıç Sayfası",
           "startupScript": "Başlangıç Betiği",
-          "skinCenter": "Skin Center",
+          "skinCenter": "Tema Merkezi",
           "themeSetting": "Tema Ayarı",
           "layoutSetting": "Düzen Ayarı",
           "misc": "Çeşitli",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "Tema Merkezi",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "Yerleşik Temalar",
+          "custom": "Özel Temalar"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "Yerleşik",
+          "custom": "Özel",
+          "active": "Etkin"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "Yeni Tema",
+          "import": "Tema İçe Aktar",
+          "apply": "Uygula",
+          "applied": "Kullanımda",
+          "duplicate": "Özel Olarak Çoğalt",
+          "edit": "Düzenle",
+          "export": "Dışa Aktar",
+          "delete": "Sil",
+          "editCss": "CSS Düzenle",
+          "applying": "Uygulanıyor",
+          "retry": "Yeniden dene"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "Etkin tema görünümün temelidir; Tema Ayarları'ndaki özel seçenekler yerel ince ayarlar olarak üzerine eklenir."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "Henüz özel tema yok. Yerleşik bir temayı çoğaltın veya bir JSON tema paketi içe aktarın."
         },
         "builtinSkins": {
           "classic": {
             "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "description": "Clash Verge Rev varsayılan görünümü"
           },
           "warmPaper": {
             "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "description": "Yumuşak yuvarlak kartlar ve sakin kontrastla sıcak kırık beyaz tuval"
           },
           "coolSlate": {
             "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "description": "Açık modda net slate yüzeyler, koyu modda derin grafit hassasiyeti"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "Tema Kimliği",
+          "name": "Ad",
+          "description": "Açıklama",
+          "author": "Yazar",
+          "version": "Sürüm",
+          "cardRadius": "Kart Yarıçapı",
+          "sidebarWidth": "Kenar Çubuğu Genişliği",
+          "fontFamily": "Yazı Tipi Ailesi",
+          "layoutPreset": "Düzen Ön Ayarı",
+          "customCss": "Özel CSS",
+          "primaryColor": "Ana Renk",
+          "secondaryColor": "İkincil Renk",
+          "primaryText": "Ana Metin",
+          "secondaryText": "İkincil Metin",
+          "infoColor": "Bilgi Rengi",
+          "errorColor": "Hata Rengi",
+          "warningColor": "Uyarı Rengi",
+          "successColor": "Başarı Rengi",
+          "backgroundColor": "Arka Plan Rengi",
+          "surfaceColor": "Yüzey Rengi",
+          "sidebarColor": "Kenar Çubuğu Rengi",
+          "dividerColor": "Ayırıcı Rengi",
+          "selectionColor": "Seçim Rengi",
+          "scrollerColor": "Kaydırma Çubuğu Rengi",
+          "windowBorderColor": "Pencere Kenarlığı Rengi"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "Açık",
+          "dark": "Koyu"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "Yeni Özel Tema",
+          "titleEdit": "Özel Temayı Düzenle",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "Tema CSS'sini Düzenle"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "küçük harfler, rakamlar, - ve _",
+            "sidebarWidth": "Otomatik",
+            "fontFamily": "Sistem varsayılanı"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "Tema kimliği küçük bir harf veya rakamla başlamalı ve yalnızca küçük harf, rakam, - ve _ içermelidir.",
+            "duplicateId": "Tema kimliği zaten var.",
+            "nameRequired": "Ad zorunludur.",
+            "cardRadius": "Kart yarıçapı 0 ile 32 arasında bir tam sayı olmalıdır.",
+            "sidebarWidth": "Kenar çubuğu genişliği 160 ile 320 arasında bir tam sayı olmalıdır.",
+            "invalidColor": "Renkler hex (#RRGGBB), rgb()/rgba() veya hsl()/hsla() değerleri kullanmalıdır.",
+            "layoutPreset": "Düzen ön ayarı Classic, Warm Paper veya Cool Slate olmalıdır."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "Özel Temayı Sil",
+          "message": "\"{{name}}\" silinsin mi? Bu işlem geri alınamaz.",
+          "activeMessage": "\"{{name}}\" silinsin mi? Bu tema şu anda etkin ve Classic temasına geri dönecek."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "Tema uygulandı.",
+          "saved": "Tema kaydedildi.",
+          "deleted": "Tema silindi.",
+          "imported": "Tema içe aktarıldı.",
+          "exported": "Tema dışa aktarıldı."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "Temalar yüklenemedi."
         }
       },
       "theme": {

@@ -1,3 +1,5 @@
+import type { Rule } from 'tauri-plugin-mihomo-api'
+
 import type { ClashMode } from '@/hooks/clash-mode'
 import {
   createMemberResolver,
@@ -24,21 +26,45 @@ export interface SkinProxyGroup {
 const globalGroups = (view: ProxyViewV1): ProxyGroupView[] => {
   const { global } = view
   if (!global) return []
-  const current = findCurrentGroupMember(view, global)?.member
-  return current?.kind === 'group' ? [global, current.group] : [global]
+  const groups: ProxyGroupView[] = [global]
+  const seen = new Set<string>([global.name])
+  let current: InteractableProxyMember | undefined = findCurrentGroupMember(
+    view,
+    global,
+  )?.member
+  while (current?.kind === 'group' && !seen.has(current.group.name)) {
+    groups.push(current.group)
+    seen.add(current.group.name)
+    current = findCurrentGroupMember(view, current.group)?.member
+  }
+  return groups
+}
+
+const ruleGroups = (
+  view: ProxyViewV1,
+  rules: readonly Pick<Rule, 'proxy'>[],
+): ProxyGroupView[] => {
+  const groups =
+    view.groups.length > 0 || !view.global ? [...view.groups] : [view.global]
+  const { global } = view
+  if (
+    global &&
+    rules.some((rule) => rule.proxy === global.name) &&
+    !groups.some((group) => group.name === global.name)
+  ) {
+    groups.push(global)
+  }
+  return groups
 }
 
 export const projectSkinProxyGroups = (
   view: ProxyViewV1 | undefined,
   mode: ClashMode | undefined,
+  rules: readonly Pick<Rule, 'proxy'>[] = [],
 ): SkinProxyGroup[] => {
   if (!view || !mode || mode === 'direct') return []
   const rendered =
-    mode === 'rule'
-      ? view.groups.length > 0 || !view.global
-        ? view.groups
-        : [view.global]
-      : globalGroups(view)
+    mode === 'rule' ? ruleGroups(view, rules) : globalGroups(view)
   const resolve = createMemberResolver(view)
   return rendered
     .filter((group) => !group.hidden)

@@ -1,4 +1,4 @@
-use super::{CmdResult, StringifyErr as _, WithErrorCode as _, coded_error};
+use super::{CmdResult, CommandFailure, StringifyErr as _, WithErrorCode as _, coded_error};
 use crate::cmd::validate::{ValidationNoticeTarget, handle_validation_notice};
 use crate::config::profiles;
 use crate::core::notify::NoticeStatus;
@@ -151,15 +151,37 @@ pub async fn update_profile(index: std::string::String, option: Option<PrfOption
     }
 }
 
+#[derive(Debug)]
+struct ActiveProfileProtected;
+
+impl std::fmt::Display for ActiveProfileProtected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Cannot delete active profile")
+    }
+}
+
+impl std::error::Error for ActiveProfileProtected {}
+
+fn profile_delete_failure(err: anyhow::Error) -> CommandFailure {
+    if err.is::<ActiveProfileProtected>() {
+        coded_error("PROFILE_DELETE_PROTECTED", ActiveProfileProtected)
+    } else {
+        CommandFailure::coded("PROFILE_DELETE_FAILED", format_args!("{err:#}"))
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
-pub async fn delete_profile(index: std::string::String) -> CmdResult {
+pub async fn delete_profile(index: std::string::String, protect_current: Option<bool>) -> CmdResult {
     let index: String = index.into();
     let profile_write_guard = PROFILE_WRITE_LOCK.lock().await;
 
     let profiles = Config::profiles().await;
     let result = profiles
         .with_data_modify::<_, _, _, anyhow::Error>(|mut candidate| async move {
+            if protect_current == Some(true) && candidate.current.as_deref() == Some(index.as_str()) {
+                return Err(anyhow::Error::new(ActiveProfileProtected));
+            }
             let original = candidate.clone();
             let plan = candidate.plan_delete_item(&index)?;
             let should_update = plan.deleting_current;
@@ -180,7 +202,7 @@ pub async fn delete_profile(index: std::string::String) -> CmdResult {
             Ok((candidate, Ok((should_update, current, guard))))
         })
         .await
-        .with_error_code("PROFILE_DELETE_FAILED")?;
+        .map_err(profile_delete_failure)?;
     let (should_update, current, config_update_guard) = match result {
         Ok(result) => result,
         Err(outcome) => {
@@ -514,7 +536,9 @@ pub async fn get_next_update_time(uid: std::string::String) -> CmdResult<Option<
 
 #[cfg(test)]
 mod tests {
-    use super::{commit_current_profile, run_profile_config_update_transition};
+    use super::{
+        ActiveProfileProtected, commit_current_profile, profile_delete_failure, run_profile_config_update_transition,
+    };
     use crate::config::{IProfiles, PrfItem};
     use crate::core::validate::ValidationOutcome;
     use clash_verge_draft::Draft;
@@ -546,6 +570,21 @@ mod tests {
             uid: Some(uid.into()),
             ..PrfItem::default()
         }
+    }
+
+    #[test]
+    fn protected_delete_maps_to_its_own_error_code() {
+        let protected = profile_delete_failure(anyhow::Error::new(ActiveProfileProtected));
+        assert_eq!(protected.code.as_deref(), Some("PROFILE_DELETE_PROTECTED"));
+
+        let failed = profile_delete_failure(anyhow::anyhow!("profiles read failed").context("delete failed"));
+        assert_eq!(failed.code.as_deref(), Some("PROFILE_DELETE_FAILED"));
+
+        let context_only = anyhow::Error::new(ActiveProfileProtected).context("delete failed");
+        assert_eq!(
+            profile_delete_failure(context_only).code.as_deref(),
+            Some("PROFILE_DELETE_PROTECTED")
+        );
     }
 
     #[tokio::test]

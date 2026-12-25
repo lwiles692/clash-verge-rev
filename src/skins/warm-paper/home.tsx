@@ -1,4 +1,10 @@
 import {
+  DragDropProvider,
+  PointerSensor,
+  type DragEndEvent,
+} from '@dnd-kit/react'
+import { isSortable, useSortable } from '@dnd-kit/react/sortable'
+import {
   memo,
   useCallback,
   useMemo,
@@ -8,23 +14,31 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { getVersion } from 'tauri-plugin-mihomo-api'
 
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import { useDisplayedMixedPort } from '@/hooks/use-displayed-mixed-port'
 import { useGroupDelays } from '@/hooks/use-group-delays'
+import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useMemoryData } from '@/hooks/use-memory-data'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useAppUptime, useSystemState } from '@/hooks/use-system-state'
+import { useVerge } from '@/hooks/use-verge'
 import { navigationItems } from '@/pages/_navigation-meta'
 import {
   useAppRefreshers,
   useProxiesData,
   useRulesData,
+  useSystemData,
 } from '@/providers/app-data-context'
-import { restartCore, updateProfile } from '@/services/cmds'
+import {
+  entry_lightweight_mode,
+  restartCore,
+  updateProfile,
+} from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { useQuery } from '@/services/query-client'
@@ -35,15 +49,32 @@ import {
   formatSpeed,
   getLatencyTone,
 } from '@/skins/shared/format'
+import { selectableGroup } from '@/skins/shared/proxy-groups'
+import { SkinHomeCardsModal } from '@/skins/shared/skin-home-cards-modal'
+import { SkinTestFormModal } from '@/skins/shared/skin-test-form-modal'
+import { DEFAULT_HOME_CARDS, useHomeCards } from '@/skins/shared/use-home-cards'
 import { useOptimisticSystemProxy } from '@/skins/shared/use-optimistic-system-proxy'
 import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
+import { getCountryFlag, useSkinIpInfo } from '@/skins/shared/use-skin-ip-info'
+import {
+  useSkinGroupDelays,
+  useSkinProxies,
+} from '@/skins/shared/use-skin-proxies'
+import { useSkinSystemInfo } from '@/skins/shared/use-skin-system-info'
 import {
   useSkinConnectionSummary,
   useSkinTrafficTelemetry,
   type SkinTrafficRange,
 } from '@/skins/shared/use-skin-telemetry'
+import { useSkinTests, type SkinTestItem } from '@/skins/shared/use-skin-tests'
+import {
+  isInteractableMember,
+  type ResolvedProxyMember,
+} from '@/types/proxy-view'
+import { compareByDelay } from '@/utils/delay'
+import { openExternalUrl } from '@/utils/open-external-url'
 
-import { useWpIsZh, useWpText } from './i18n'
+import { useWpText } from './i18n'
 import { Icon, Modal, PageHeader, Segmented } from './primitives'
 
 const CHART_W = 600
@@ -150,17 +181,16 @@ const findNearestIndex = (points: readonly ChartPoint[], targetTs: number) => {
   return lo
 }
 
-const rangeAxisLabels = (range: SkinTrafficRange, isZh: boolean) => {
-  if (isZh) {
-    if (range === '5m')
-      return ['-5 分钟', '-4 分钟', '-3 分钟', '-2 分钟', '现在']
-    if (range === '1h')
-      return ['-60 分钟', '-45 分钟', '-30 分钟', '-15 分钟', '现在']
-    return ['-60 秒', '-45 秒', '-30 秒', '-15 秒', '现在']
-  }
-  if (range === '5m') return ['-5m', '-4m', '-3m', '-2m', 'now']
-  if (range === '1h') return ['-60m', '-45m', '-30m', '-15m', 'now']
-  return ['-60s', '-45s', '-30s', '-15s', 'now']
+const rangeAxisLabels = (
+  range: SkinTrafficRange,
+  minuteUnit: string,
+  secondUnit: string,
+  now: string,
+) => {
+  const unit = range === '5m' || range === '1h' ? minuteUnit : secondUnit
+  const steps =
+    range === '5m' ? ['-5', '-4', '-3', '-2'] : ['-60', '-45', '-30', '-15']
+  return [...steps.map((step) => `${step}${unit}`), now]
 }
 
 interface ChartPoint {
@@ -500,12 +530,32 @@ const HomeHeaderSubtitle = () => {
   )
 }
 
+const useTunMode = () => {
+  const { verge, patchVerge } = useVerge()
+  const { isTunModeAvailable } = useSystemState()
+  const enabled = verge?.enable_tun_mode ?? false
+  return {
+    enabled,
+    disabled: !isTunModeAvailable && !enabled,
+    title: isTunModeAvailable,
+    toggle: (next: boolean) => {
+      patchVerge({ enable_tun_mode: next }).catch((error: unknown) =>
+        showNotice.error(error),
+      )
+    },
+  }
+}
+
 const HomeHeaderActions = () => {
   const text = useWpText()
+  const { t } = useTranslation()
   const { enabled: systemProxyEnabled, toggleSystemProxy } =
     useOptimisticSystemProxy()
   const { current: activeProfile, mutateProfiles } = useProfiles()
   const [updating, setUpdating] = useState(false)
+  const [cardsOpen, setCardsOpen] = useState(false)
+  const { homeCards, saveHomeCards } = useHomeCards()
+  const tun = useTunMode()
 
   const handleSystemProxy = useCallback(
     (enabled: boolean) => {
@@ -516,7 +566,7 @@ const HomeHeaderActions = () => {
 
   const handleUpdateSubscription = async () => {
     const uid = activeProfile?.uid
-    if (!uid || activeProfile?.type !== 'remote') return
+    if (!uid) return
     setUpdating(true)
     try {
       await mutate(() => updateProfile(uid), {
@@ -533,12 +583,64 @@ const HomeHeaderActions = () => {
 
   return (
     <>
+      <button
+        type="button"
+        className="icon-btn header-icon-btn"
+        title={t('home.page.tooltips.lightweightMode')}
+        aria-label={t('home.page.tooltips.lightweightMode')}
+        onClick={() =>
+          void mutate(() => entry_lightweight_mode(), {
+            id: 'entry-lightweight-mode',
+            errorNotice: false,
+          })
+        }
+      >
+        <Icon name="bolt" />
+      </button>
+      <button
+        type="button"
+        className="icon-btn header-icon-btn"
+        title={t('home.page.tooltips.manual')}
+        aria-label={t('home.page.tooltips.manual')}
+        onClick={() =>
+          void openExternalUrl(
+            'https://clash-verge-rev.github.io/index.html',
+          ).catch(showNotice.error)
+        }
+      >
+        <Icon name="globe" />
+      </button>
+      <button
+        type="button"
+        className="icon-btn header-icon-btn"
+        title={t('home.page.tooltips.settings')}
+        aria-label={t('home.page.tooltips.settings')}
+        aria-haspopup="dialog"
+        onClick={() => setCardsOpen(true)}
+      >
+        <Icon name="grid" />
+      </button>
+      <label
+        className="proxy-switch-box"
+        title={tun.title ? text.tunModeHelp : text.tunUnavailable}
+      >
+        <span className="switch-label">{text.tunModeLabel}</span>
+        <input
+          type="checkbox"
+          className="switch-input"
+          checked={tun.enabled}
+          disabled={tun.disabled}
+          aria-label={text.tunModeLabel}
+          onChange={(event) => tun.toggle(event.target.checked)}
+        />
+      </label>
       <label className="proxy-switch-box">
         <span className="switch-label">{text.systemProxy}</span>
         <input
           type="checkbox"
           className="switch-input"
           checked={systemProxyEnabled}
+          aria-label={text.systemProxy}
           onChange={(event) => handleSystemProxy(event.target.checked)}
         />
       </label>
@@ -546,20 +648,26 @@ const HomeHeaderActions = () => {
         type="button"
         className={`btn btn-secondary${updating ? ' is-loading' : ''}`}
         style={{ minInlineSize: 98 }}
-        disabled={!activeProfile?.uid || activeProfile.type !== 'remote'}
+        disabled={!activeProfile?.uid || updating}
         aria-busy={updating}
         onClick={() => void handleUpdateSubscription()}
       >
         <Icon name="refresh" />
         <span>{updating ? text.updating : text.updateSubscription}</span>
       </button>
+      <SkinHomeCardsModal
+        Modal={Modal}
+        open={cardsOpen}
+        onClose={() => setCardsOpen(false)}
+        homeCards={{ ...DEFAULT_HOME_CARDS, ...homeCards }}
+        onSave={saveHomeCards}
+      />
     </>
   )
 }
 
 const TrafficCard = () => {
   const text = useWpText()
-  const isZh = useWpIsZh()
   const {
     traffic,
     trafficRange,
@@ -639,7 +747,12 @@ const TrafficCard = () => {
           range={trafficRange}
         />
         <figcaption className="x-axis">
-          {rangeAxisLabels(trafficRange, isZh).map((label) => (
+          {rangeAxisLabels(
+            trafficRange,
+            text.minuteShort,
+            text.secondsUnit,
+            text.axisNow,
+          ).map((label) => (
             <span key={label}>{label}</span>
           ))}
         </figcaption>
@@ -655,15 +768,173 @@ const CoreMemoryValue = () => {
   return <dd>{inuse > 0 ? formatBytes(inuse) : '--'}</dd>
 }
 
-const CoreStatusCard = () => {
+interface CoreCardFlags {
+  profile: boolean
+  proxy: boolean
+  network: boolean
+  mode: boolean
+  clashinfo: boolean
+}
+
+type HomeProxySort = 'default' | 'latency' | 'name'
+
+const ProxyQuickSwitch = ({
+  activeGroupName,
+  latencyLabels,
+}: {
+  activeGroupName?: string
+  latencyLabels: { timeout: string; error: string }
+}) => {
   const text = useWpText()
-  const isZh = useWpIsZh()
+  const { t } = useTranslation()
+  const { groups, timeout, selectNode, testGroupDelay, isGroupTesting } =
+    useSkinProxies()
+  const delaysByGroup = useSkinGroupDelays(groups)
+  const [sort, setSort] = useLocalStorage<HomeProxySort>(
+    'wp-home-proxy-sort',
+    'default',
+  )
+  const [pickedGroup, setPickedGroup] = useState('')
+
+  const groupOptions = useMemo(
+    () => groups.filter(({ group }) => selectableGroup(group.type)),
+    [groups],
+  )
+
+  const selected =
+    groupOptions.find(({ group }) => group.name === pickedGroup) ??
+    groupOptions.find(({ group }) => group.name === activeGroupName) ??
+    groupOptions[0]
+  const groupName = selected?.group.name ?? ''
+  const groupDelays = groupName ? delaysByGroup.get(groupName) : undefined
+  const groupTesting = groupName ? isGroupTesting(groupName) : false
+
+  const delayOf = useCallback(
+    (member: ResolvedProxyMember) => groupDelays?.of(member) ?? -1,
+    [groupDelays],
+  )
+
+  const nodeOptions = useMemo(() => {
+    if (!selected) return []
+    const entries = selected.members
+      .filter(({ member }) => isInteractableMember(member))
+      .map(({ member, index }) => ({
+        member,
+        index,
+        name: member.ref.name,
+      }))
+    if (sort === 'name') {
+      return entries.sort((left, right) => left.name.localeCompare(right.name))
+    }
+    if (sort === 'latency') {
+      return entries.sort((left, right) => {
+        const byDelay = compareByDelay(
+          delayOf(left.member),
+          delayOf(right.member),
+          timeout,
+        )
+        return byDelay || left.name.localeCompare(right.name)
+      })
+    }
+    return entries
+  }, [delayOf, selected, sort, timeout])
+
+  if (!selected || !groupName) return null
+
+  const currentMember = nodeOptions.some(
+    (option) => option.name === selected.group.now,
+  )
+    ? (selected.group.now ?? '')
+    : ''
+  const sortLabel =
+    sort === 'latency'
+      ? text.sortLatency
+      : sort === 'name'
+        ? text.sortName
+        : text.sortDefault
+
+  return (
+    <div className="proxy-quick">
+      <div className="proxy-quick-row">
+        <select
+          className="select-input select-input-sm"
+          aria-label={t('home.components.currentProxy.labels.group')}
+          value={groupName}
+          onChange={(event) => setPickedGroup(event.target.value)}
+        >
+          {groupOptions.map(({ group }) => (
+            <option key={group.name} value={group.name}>
+              {group.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm proxy-quick-test"
+          title={text.testGroup}
+          aria-label={text.testGroup}
+          aria-busy={groupTesting}
+          disabled={groupTesting}
+          onClick={() => void testGroupDelay(groupName)}
+        >
+          {groupTesting ? (
+            <span className="spinner-inline" aria-hidden="true" />
+          ) : (
+            <Icon name="bolt" />
+          )}
+        </button>
+      </div>
+      <div className="proxy-quick-row">
+        <select
+          className="select-input select-input-sm"
+          aria-label={t('home.components.currentProxy.labels.proxy')}
+          value={currentMember}
+          onChange={(event) => selectNode(groupName, event.target.value)}
+        >
+          {nodeOptions.map(({ member, index, name }) => {
+            const delay = delayOf(member)
+            return (
+              <option key={`${index}:${name}`} value={name}>
+                {delay >= 0
+                  ? `${name} · ${formatLatency(delay, timeout, latencyLabels)}`
+                  : name}
+              </option>
+            )
+          })}
+        </select>
+      </div>
+      <div className="proxy-quick-row">
+        <select
+          className="select-input select-input-sm"
+          aria-label={sortLabel}
+          title={sortLabel}
+          value={sort}
+          onChange={(event) => setSort(event.target.value as HomeProxySort)}
+        >
+          <option value="default">{text.sortDefault}</option>
+          <option value="latency">{text.sortLatency}</option>
+          <option value="name">{text.sortName}</option>
+        </select>
+      </div>
+    </div>
+  )
+}
+
+const CoreStatusCard = ({ cards }: { cards: CoreCardFlags }) => {
+  const text = useWpText()
+  const { t } = useTranslation()
+  const latencyLabels = {
+    timeout: t('shared.labels.timeout'),
+    error: t('shared.feedback.errors.label'),
+  }
   const pageVisible = useSkinPageVisible()
   const { refreshProxy } = useAppRefreshers()
   const { proxyView } = useProxiesData(pageVisible)
   const { rules } = useRulesData()
+  const { systemProxyAddress } = useSystemData()
   const { runningMode } = useSystemState()
   const { indicator: systemProxyEnabled } = useSystemProxyState()
+  const tun = useTunMode()
   const {
     currentMode,
     isPending: isClashModePending,
@@ -708,6 +979,7 @@ const CoreStatusCard = () => {
   const coreVersion = versionData
     ? `Mihomo ${versionData.version.replace(/^v/, '')}`
     : '--'
+  const profileHome = activeProfile?.home ?? ''
 
   const handleRestart = async () => {
     setRestarting(true)
@@ -743,68 +1015,157 @@ const CoreStatusCard = () => {
             {coreRunning ? text.coreRunningBadge : text.coreStoppedBadge}
           </span>
         </div>
-        <div className="mode-label">
-          <span>{text.outboundMode}</span>
-          <span className="head-note">{text.outboundModeNote}</span>
-        </div>
-        <Segmented
-          className="mode-seg"
-          label={text.outboundMode}
-          value={currentMode ?? 'rule'}
-          onChange={(mode) => {
-            if (isClashModePending) return
-            void onChangeMode(mode).catch((error: unknown) =>
-              showNotice.error(error),
-            )
-          }}
-          options={[
-            { value: 'rule' as const, label: text.modeRuleShort },
-            { value: 'global' as const, label: text.modeGlobalShort },
-            { value: 'direct' as const, label: text.modeDirectShort },
-          ]}
-        />
-        <dl className="kv-list">
-          <div className="kv-row">
-            <dt>{text.currentNode}</dt>
-            <dd>
-              <span>{currentNodeName || '--'}</span>
-              <span className={nodeLatencyClass}>
-                {formatLatency(nodeDelay, undefined, isZh)}
-              </span>
-            </dd>
+        {cards.mode ? (
+          <div className="mode-label">
+            <span>{text.outboundMode}</span>
+            <span className="head-note">{text.outboundModeNote}</span>
           </div>
-          <div className="kv-row">
-            <dt>{text.coreVersion}</dt>
-            <dd>{coreVersion}</dd>
-          </div>
-          <div className="kv-row">
-            <dt>{text.memoryUsage}</dt>
-            <CoreMemoryValue />
-          </div>
-          <div className="kv-row">
-            <dt>{text.mixedPort}</dt>
-            <dd>{mixedPort ?? '--'}</dd>
-          </div>
-        </dl>
-        <div className="card-foot">
-          <span className="foot-note">
-            <span
-              className={`dot ${systemProxyEnabled ? 'dot-green' : 'dot-gray'}`}
-            />
-            <span>
-              {systemProxyEnabled ? text.sysProxyActive : text.sysProxyInactive}
+        ) : null}
+        {cards.mode ? (
+          <Segmented
+            className="mode-seg"
+            label={text.outboundMode}
+            value={currentMode ?? 'rule'}
+            onChange={(mode) => {
+              if (isClashModePending) return
+              void onChangeMode(mode).catch((error: unknown) =>
+                showNotice.error(error),
+              )
+            }}
+            options={[
+              { value: 'rule' as const, label: text.modeRuleShort },
+              { value: 'global' as const, label: text.modeGlobalShort },
+              { value: 'direct' as const, label: text.modeDirectShort },
+            ]}
+          />
+        ) : null}
+        {cards.profile || cards.proxy ? (
+          <dl className="kv-list">
+            {cards.profile ? (
+              <div className="kv-row">
+                <dt>{text.currentProfileLabel}</dt>
+                <dd>
+                  <span>{activeProfile?.name ?? text.defaultProfileName}</span>
+                  {profileHome ? (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title={t('profiles.components.menu.home')}
+                      aria-label={t('profiles.components.menu.home')}
+                      onClick={() =>
+                        void openExternalUrl(profileHome).catch(
+                          showNotice.error,
+                        )
+                      }
+                    >
+                      <Icon name="globe" />
+                    </button>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
+            {cards.proxy ? (
+              <div className="kv-row">
+                <dt>{text.currentNode}</dt>
+                <dd>
+                  <span>{currentNodeName || '--'}</span>
+                  <span className={nodeLatencyClass}>
+                    {formatLatency(nodeDelay, undefined, latencyLabels)}
+                  </span>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+        {cards.proxy && currentMode !== 'direct' ? (
+          <ProxyQuickSwitch
+            key={activeProfile?.uid ?? 'none'}
+            activeGroupName={currentNode?.groupName}
+            latencyLabels={latencyLabels}
+          />
+        ) : null}
+        {cards.clashinfo || cards.network ? (
+          <dl className="kv-list">
+            {cards.clashinfo ? (
+              <>
+                <div className="kv-row">
+                  <dt>{text.coreVersion}</dt>
+                  <dd>{coreVersion}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>{text.memoryUsage}</dt>
+                  <CoreMemoryValue />
+                </div>
+                <div className="kv-row">
+                  <dt>{text.mixedPort}</dt>
+                  <dd>{mixedPort ?? '--'}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>{text.systemProxyAddress}</dt>
+                  <dd>{systemProxyAddress || '--'}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>{text.rulesCount}</dt>
+                  <dd>{rules.length}</dd>
+                </div>
+              </>
+            ) : null}
+            {cards.network ? (
+              <div className="kv-row">
+                <dt>{text.tunModeLabel}</dt>
+                <dd>
+                  <span
+                    className={
+                      tun.enabled
+                        ? 'status-badge status-ok'
+                        : 'status-badge status-neutral'
+                    }
+                  >
+                    {tun.enabled ? text.tunOn : text.tunOff}
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="switch-input"
+                    checked={tun.enabled}
+                    disabled={tun.disabled}
+                    aria-label={text.tunModeLabel}
+                    title={tun.title ? text.tunModeHelp : text.tunUnavailable}
+                    onChange={(event) => tun.toggle(event.target.checked)}
+                  />
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+        {cards.network || cards.clashinfo ? (
+          <div className="card-foot">
+            <span className="foot-note">
+              {cards.network ? (
+                <>
+                  <span
+                    className={`dot ${systemProxyEnabled ? 'dot-green' : 'dot-gray'}`}
+                  />
+                  <span>
+                    {systemProxyEnabled
+                      ? text.sysProxyActive
+                      : text.sysProxyInactive}
+                  </span>
+                </>
+              ) : null}
             </span>
-          </span>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            style={{ minInlineSize: 92 }}
-            onClick={() => setRestartOpen(true)}
-          >
-            <Icon name="restart" />
-            {text.restartCore}
-          </button>
-        </div>
+            {cards.clashinfo ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ minInlineSize: 92 }}
+                onClick={() => setRestartOpen(true)}
+              >
+                <Icon name="restart" />
+                {text.restartCore}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <Modal
@@ -853,6 +1214,7 @@ const CoreStatusCard = () => {
 
 const ConnectionsBentoRow = () => {
   const text = useWpText()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { isProxyViewError } = useProxiesData(false)
   const connections = useSkinConnectionSummary(true)
@@ -915,15 +1277,18 @@ const ConnectionsBentoRow = () => {
         <div className="metric-inline">
           <div className="metric-value-row">
             <span className="metric-value">{connections.activeCount}</span>
-            <span className="metric-unit">{text.activeConnectionUnit}</span>
+            <span className="metric-unit">
+              {connections.activeCount === 1
+                ? t('skin.common.activeConnectionsOne')
+                : t('skin.common.activeConnections', {
+                    n: connections.activeCount,
+                  })}
+            </span>
           </div>
           <div className="conn-sub">
             {text.newLastMinute}
             <br />
-            <strong>
-              {recentTotal}
-              {text.newTimesUnit}
-            </strong>
+            <strong>{t('skin.common.newCount', { n: recentTotal })}</strong>
           </div>
         </div>
         <figure
@@ -1055,8 +1420,460 @@ const ConnectionsBentoRow = () => {
   )
 }
 
+const testPointerSensor = PointerSensor.configure({
+  activationConstraints: () => undefined,
+})
+
+const TestIcon = ({ item }: { item: SkinTestItem }) => {
+  const icon = (item.icon ?? '').trim()
+  const src = icon.startsWith('<svg')
+    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon)}`
+    : icon.startsWith('http') || icon.startsWith('data:')
+      ? icon
+      : ''
+
+  if (!src) {
+    return (
+      <span className="test-icon test-icon-fallback">
+        <Icon name="globe" />
+      </span>
+    )
+  }
+  return <img className="test-icon" alt={item.name} src={src} />
+}
+
+interface TestTileProps {
+  item: SkinTestItem
+  index: number
+  delay: number | undefined
+  onTest: (item: SkinTestItem) => void
+  onEdit: (item: SkinTestItem) => void
+  onDelete: (uid: string) => void
+}
+
+const TestTile = ({
+  item,
+  index,
+  delay,
+  onTest,
+  onEdit,
+  onDelete,
+}: TestTileProps) => {
+  const text = useWpText()
+  const { t } = useTranslation()
+  const latencyLabels = {
+    timeout: t('shared.labels.timeout'),
+    error: t('shared.feedback.errors.label'),
+  }
+  const [element, setElement] = useState<Element | null>(null)
+  const handleRef = useRef<HTMLDivElement | null>(null)
+  const { isDragging } = useSortable({
+    id: item.uid,
+    index,
+    element,
+    handle: handleRef,
+  })
+
+  const testing = delay === -2
+  const measured = typeof delay === 'number' && delay >= 0
+  const tone = measured ? getLatencyTone(delay) : 'untested'
+
+  return (
+    <div
+      ref={setElement}
+      className={`test-tile${isDragging ? ' is-dragging' : ''}`}
+    >
+      <div className="test-tile-handle" ref={handleRef} title={text.testDrag}>
+        <TestIcon item={item} />
+        <span className="test-tile-name">{item.name}</span>
+      </div>
+      <div className="test-tile-actions">
+        <button
+          type="button"
+          className={`test-delay${measured ? ` tone-${tone}` : ''}`}
+          disabled={testing}
+          aria-busy={testing}
+          onClick={() => onTest(item)}
+        >
+          {testing ? (
+            <span className="spinner-inline" aria-hidden="true" />
+          ) : measured ? (
+            formatLatency(delay, undefined, latencyLabels)
+          ) : (
+            t('tests.components.item.actions.test')
+          )}
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('shared.actions.edit')}
+          aria-label={t('shared.actions.edit')}
+          onClick={() => onEdit(item)}
+        >
+          <Icon name="sliders" />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('shared.actions.delete')}
+          aria-label={t('shared.actions.delete')}
+          onClick={() => onDelete(item.uid)}
+        >
+          <Icon name="trash" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const TestCard = () => {
+  const text = useWpText()
+  const { t } = useTranslation()
+  const {
+    testList,
+    delays,
+    testingAll,
+    testOne,
+    testAll,
+    createTest,
+    updateTest,
+    deleteTest,
+    reorderTests,
+  } = useSkinTests()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editItem, setEditItem] = useState<SkinTestItem | null>(null)
+
+  const openCreate = () => {
+    setEditItem(null)
+    setFormOpen(true)
+  }
+
+  const openEdit = (item: SkinTestItem) => {
+    setEditItem(item)
+    setFormOpen(true)
+  }
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { operation, canceled } = event
+    const { source, target } = operation
+    if (canceled || !target || !isSortable(source)) return
+    const { index: newIndex, initialIndex: oldIndex } = source.sortable
+    void reorderTests(oldIndex, newIndex)
+  }
+
+  return (
+    <section className="card span-6" aria-labelledby="wp-tests-title">
+      <div className="card-head">
+        <h2 className="card-label" id="wp-tests-title">
+          {t('home.components.tests.title')}
+        </h2>
+        <div className="card-head-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('tests.page.actions.testAll')}
+            aria-label={t('tests.page.actions.testAll')}
+            disabled={testingAll || testList.length === 0}
+            onClick={() => void testAll()}
+          >
+            {testingAll ? (
+              <span className="spinner-inline" aria-hidden="true" />
+            ) : (
+              <Icon name="activity" />
+            )}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('tests.modals.test.title.create')}
+            aria-label={t('tests.modals.test.title.create')}
+            aria-haspopup="dialog"
+            onClick={openCreate}
+          >
+            <Icon name="plus" />
+          </button>
+        </div>
+      </div>
+      {testList.length === 0 ? (
+        <p className="test-empty">{text.testsEmpty}</p>
+      ) : (
+        <DragDropProvider
+          sensors={[testPointerSensor]}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="test-grid">
+            {testList.map((item, index) => (
+              <TestTile
+                key={item.uid}
+                item={item}
+                index={index}
+                delay={delays[item.uid]}
+                onTest={(target) => void testOne(target)}
+                onEdit={openEdit}
+                onDelete={(uid) => void deleteTest(uid)}
+              />
+            ))}
+          </div>
+        </DragDropProvider>
+      )}
+      {formOpen ? (
+        <SkinTestFormModal
+          Modal={Modal}
+          item={editItem ?? undefined}
+          onClose={() => setFormOpen(false)}
+          onSave={(form) =>
+            editItem ? updateTest(editItem.uid, form) : createTest(form)
+          }
+        />
+      ) : null}
+    </section>
+  )
+}
+
+const IpInfoCard = () => {
+  const text = useWpText()
+  const { t } = useTranslation()
+  const pageVisible = useSkinPageVisible()
+  const {
+    ipInfo,
+    error,
+    isLoading,
+    refresh,
+    showIp,
+    toggleShowIp,
+    autoRefresh,
+    setAutoRefresh,
+    countdown,
+  } = useSkinIpInfo(pageVisible)
+
+  const unknown = t('home.components.ipInfo.labels.unknown')
+  const coords = `${ipInfo?.country_code ?? 'N/A'}, ${ipInfo?.longitude?.toFixed(2) ?? 'N/A'}, ${ipInfo?.latitude?.toFixed(2) ?? 'N/A'}`
+  const countdownLabel = autoRefresh
+    ? countdown.type === 'countdown'
+      ? ` ${countdown.remainingSeconds}s`
+      : ' …'
+    : ''
+  const location =
+    [ipInfo?.city, ipInfo?.region].filter(Boolean).join(', ') || unknown
+
+  return (
+    <section className="card span-6" aria-labelledby="wp-ip-title">
+      <div className="card-head">
+        <h2 className="card-label" id="wp-ip-title">
+          {t('home.components.ipInfo.title')}
+        </h2>
+        <button
+          type="button"
+          className="icon-btn"
+          title={text.refreshNow}
+          aria-label={text.refreshNow}
+          aria-busy={isLoading}
+          disabled={isLoading}
+          onClick={() => void refresh()}
+        >
+          <Icon name="refresh" />
+        </button>
+      </div>
+      {isLoading ? (
+        <div className="ip-loading" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : error ? (
+        <div className="ip-error">
+          <span>
+            {error instanceof Error
+              ? error.message
+              : t('home.components.ipInfo.errors.load')}
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void refresh()}
+          >
+            {t('shared.actions.retry')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="ip-hero">
+            <span className="ip-flag" aria-hidden="true">
+              {getCountryFlag(ipInfo?.country_code)}
+            </span>
+            <div className="ip-head">
+              <div className="ip-country">{ipInfo?.country || unknown}</div>
+              <div className="ip-address-row">
+                <span className="ip-address mono">
+                  {showIp
+                    ? (ipInfo?.ip ?? '--')
+                    : '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title={showIp ? text.ipHide : text.ipShow}
+                  aria-label={showIp ? text.ipHide : text.ipShow}
+                  aria-pressed={showIp}
+                  onClick={toggleShowIp}
+                >
+                  <Icon name={showIp ? 'eye-off' : 'eye'} />
+                </button>
+              </div>
+            </div>
+          </div>
+          <dl className="kv-list">
+            <div className="kv-row">
+              <dt>{t('home.components.ipInfo.labels.asn')}</dt>
+              <dd>{ipInfo?.asn ? `AS${ipInfo.asn}` : 'N/A'}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>{t('home.components.ipInfo.labels.isp')}</dt>
+              <dd>{ipInfo?.organization || unknown}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>{t('home.components.ipInfo.labels.org')}</dt>
+              <dd>{ipInfo?.asn_organization || unknown}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>{t('home.components.ipInfo.labels.location')}</dt>
+              <dd>{location}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>{t('home.components.ipInfo.labels.timezone')}</dt>
+              <dd>{ipInfo?.timezone || unknown}</dd>
+            </div>
+          </dl>
+          <div className="card-foot">
+            <label className="proxy-switch-box">
+              <span className="switch-label">
+                {t('home.components.ipInfo.labels.autoRefresh')}
+                {countdownLabel}
+              </span>
+              <input
+                type="checkbox"
+                className="switch-input"
+                checked={autoRefresh}
+                aria-label={t('home.components.ipInfo.labels.autoRefresh')}
+                onChange={(event) => setAutoRefresh(event.target.checked)}
+              />
+            </label>
+            <span className="foot-note mono">{coords}</span>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+const SystemInfoCard = () => {
+  const text = useWpText()
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const {
+    osInfo,
+    autoLaunchEnabled,
+    toggleAutoLaunch,
+    modeLabelKey,
+    isSidecarMode,
+    installService,
+    lastCheckUpdateText,
+    checkingUpdate,
+    checkForUpdate,
+    appVersion,
+  } = useSkinSystemInfo()
+
+  return (
+    <section className="card span-12" aria-labelledby="wp-sysinfo-title">
+      <div className="card-head">
+        <h2 className="card-label" id="wp-sysinfo-title">
+          {t('home.components.systemInfo.title')}
+        </h2>
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('home.components.systemInfo.actions.settings')}
+          aria-label={t('home.components.systemInfo.actions.settings')}
+          onClick={() => void navigate('/settings')}
+        >
+          <Icon name="sliders" />
+        </button>
+      </div>
+      <dl className="kv-list">
+        <div className="kv-row">
+          <dt>{t('home.components.systemInfo.fields.osInfo')}</dt>
+          <dd>{osInfo || '--'}</dd>
+        </div>
+        <div className="kv-row">
+          <dt>{t('home.components.systemInfo.fields.autoLaunch')}</dt>
+          <dd>
+            <button
+              type="button"
+              className={`status-badge ${autoLaunchEnabled ? 'status-ok' : 'status-neutral'} is-clickable`}
+              onClick={() => void toggleAutoLaunch()}
+            >
+              {autoLaunchEnabled
+                ? t('shared.statuses.enabled')
+                : t('shared.statuses.disabled')}
+            </button>
+          </dd>
+        </div>
+        <div className="kv-row">
+          <dt>{t('home.components.systemInfo.fields.runningMode')}</dt>
+          <dd>
+            <button
+              type="button"
+              className={`status-badge ${isSidecarMode ? 'status-warn is-clickable' : 'status-neutral'}`}
+              disabled={!isSidecarMode}
+              title={isSidecarMode ? text.installService : undefined}
+              onClick={() => void installService()}
+            >
+              {t(modeLabelKey)}
+            </button>
+          </dd>
+        </div>
+        <div className="kv-row">
+          <dt>{t('home.components.systemInfo.fields.lastCheckUpdate')}</dt>
+          <dd>
+            <button
+              type="button"
+              className="text-btn"
+              disabled={checkingUpdate}
+              onClick={() =>
+                void checkForUpdate(() => void navigate('/settings'))
+              }
+            >
+              {checkingUpdate ? text.loading : lastCheckUpdateText}
+            </button>
+          </dd>
+        </div>
+        <div className="kv-row">
+          <dt>{t('home.components.systemInfo.fields.vergeVersion')}</dt>
+          <dd>v{appVersion}</dd>
+        </div>
+      </dl>
+    </section>
+  )
+}
+
 export const Home = () => {
   const text = useWpText()
+  const { homeCards } = useHomeCards()
+  const show = (key: string) =>
+    (homeCards[key] as boolean | undefined) ?? Boolean(DEFAULT_HOME_CARDS[key])
+  const coreCards: CoreCardFlags = {
+    profile: show('profile'),
+    proxy: show('proxy'),
+    network: show('network'),
+    mode: show('mode'),
+    clashinfo: show('clashinfo'),
+  }
+  const showCore =
+    coreCards.profile ||
+    coreCards.proxy ||
+    coreCards.network ||
+    coreCards.mode ||
+    coreCards.clashinfo
 
   return (
     <div className="content">
@@ -1066,9 +1883,12 @@ export const Home = () => {
         actions={<HomeHeaderActions />}
       />
       <div className="bento">
-        <TrafficCard />
-        <CoreStatusCard />
+        {show('traffic') ? <TrafficCard /> : null}
+        {showCore ? <CoreStatusCard cards={coreCards} /> : null}
+        {show('test') ? <TestCard /> : null}
+        {show('ip') ? <IpInfoCard /> : null}
         <ConnectionsBentoRow />
+        {show('systeminfo') ? <SystemInfoCard /> : null}
       </div>
     </div>
   )

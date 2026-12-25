@@ -1,12 +1,18 @@
-const groupLabels: Record<string, string> = {
-  Selector: '手动选择',
-  URLTest: '自动测速',
-  Fallback: '故障转移',
-  LoadBalance: '负载均衡',
-  Relay: '链式代理',
+import type { useTranslation } from 'react-i18next'
+
+import type { TranslationKey } from '@/types/generated/i18n-keys'
+
+type Translate = ReturnType<typeof useTranslation>['t']
+
+const GROUP_TYPE_KEYS: Record<string, TranslationKey> = {
+  Selector: 'skin.helpers.groupTypes.selector',
+  URLTest: 'skin.helpers.groupTypes.urlTest',
+  Fallback: 'skin.helpers.groupTypes.fallback',
+  LoadBalance: 'skin.helpers.groupTypes.loadBalance',
+  Relay: 'skin.helpers.groupTypes.relay',
 }
 
-const groupKeys: Record<string, string> = {
+const GROUP_TYPE_ALIASES: Record<string, string> = {
   select: 'Selector',
   'url-test': 'URLTest',
   fallback: 'Fallback',
@@ -14,83 +20,87 @@ const groupKeys: Record<string, string> = {
   relay: 'Relay',
 }
 
-export const groupTypeZh = (type: string) =>
-  groupLabels[groupKeys[type] ?? type] ?? '策略组'
-
-export const LOG_LEVEL_ZH: Record<string, string> = {
-  info: '常规信息',
-  warning: '警告',
-  warn: '警告',
-  error: '错误',
-  err: '错误',
-  debug: '调试',
-  silent: '关闭日志',
-  exception: '异常',
-  log: '日志',
+export const groupTypeLabel = (type: string, t: Translate) => {
+  const key = GROUP_TYPE_KEYS[GROUP_TYPE_ALIASES[type] ?? type]
+  return key ? t(key) : t('skin.helpers.groupTypes.fallbackType')
 }
 
-const STATUS_LABELS: Record<string, { zh: string; en: string }> = {
-  Pending: { zh: '待检测', en: 'Pending' },
-  Yes: { zh: '完整解锁', en: 'Unlocked' },
-  'Originals Only': { zh: '仅自制剧', en: 'Originals only' },
-  Soon: { zh: '即将上线', en: 'Coming soon' },
-  Risky: { zh: '部分受限', en: 'Risky' },
-  Completed: { zh: '已完成', en: 'Completed' },
-  No: { zh: '不支持', en: 'Unsupported' },
-  Blocked: { zh: '已封锁', en: 'Blocked' },
-  'Disallowed ISP': { zh: '运营商受限', en: 'Disallowed ISP' },
-  'Unsupported Country/Region': {
-    zh: '不支持该地区',
-    en: 'Unsupported region',
-  },
+export const logLevelLabel = (level: string, t: Translate) => {
+  switch (level.toLowerCase()) {
+    case 'info':
+      return t('shared.filters.logLevels.info')
+    case 'warning':
+    case 'warn':
+      return t('shared.filters.logLevels.warn')
+    case 'error':
+    case 'err':
+    case 'exception':
+      return t('shared.filters.logLevels.error')
+    case 'debug':
+      return t('shared.filters.logLevels.debug')
+    case 'silent':
+      return t('skin.helpers.logSilent')
+    default:
+      return level.toUpperCase()
+  }
 }
 
-const unlockFailuresZh: Record<string, string> = {
-  Failed: '检测失败',
-  Unknown: '未知',
-  'No (IP Banned By Disney+)': 'IP 被 Disney+ 封禁',
-  'No (IP Banned By Netflix)': 'IP 被 Netflix 封禁',
-  'No (Service Not Available)': '服务不可用',
-  'Failed (Network Connection)': '网络连接失败',
-  'Failed (Invalid GraphQL Response)': 'GraphQL 响应无效',
-  'Failed (Cannot extract assertion)': '无法获取身份断言',
-  'Failed (Cannot read token response)': '无法读取令牌响应',
-  'Failed (Cannot Read Response)': '无法读取响应',
-  'Failed (PAGE ERROR)': '页面错误',
-  'Failed (CDN API)': 'CDN 接口错误',
+const STATUS_KEYS: Record<string, TranslationKey> = {
+  Pending: 'tests.statuses.test.pending',
+  Yes: 'tests.statuses.test.yes',
+  'Originals Only': 'tests.statuses.test.originalsOnly',
+  Soon: 'skin.helpers.unlock.soon',
+  Risky: 'tests.statuses.test.risky',
+  Completed: 'tests.statuses.test.completed',
+  No: 'tests.statuses.test.no',
+  Blocked: 'skin.helpers.unlock.blocked',
+  'Disallowed ISP': 'tests.statuses.test.disallowedIsp',
+  'Unsupported Country/Region': 'tests.statuses.test.unsupportedRegion',
+  'No (IP Banned By Disney+)': 'tests.statuses.test.noDisney',
+  'No (IP Banned By Netflix)': 'skin.helpers.unlock.netflixBanned',
+  'No (Service Not Available)': 'skin.helpers.unlock.serviceUnavailable',
+  'Failed (Network Connection)': 'tests.statuses.test.failedNetwork',
+  'Failed (Invalid GraphQL Response)': 'skin.helpers.unlock.invalidGraphql',
+  'Failed (Cannot extract assertion)':
+    'skin.helpers.unlock.cannotExtractAssertion',
+  'Failed (Cannot read token response)': 'skin.helpers.unlock.cannotReadToken',
+  'Failed (Cannot Read Response)': 'skin.helpers.unlock.cannotReadResponse',
+  'Failed (PAGE ERROR)': 'skin.helpers.unlock.pageError',
+  'Failed (CDN API)': 'skin.helpers.unlock.cdnApi',
+  Failed: 'tests.statuses.test.failed',
+  Unknown: 'skin.helpers.unlock.unknown',
 }
 
-export function unlockStatusLabel(status: string, zh: boolean) {
-  const known = STATUS_LABELS[status]
-  if (known) return zh ? known.zh : known.en
+export function unlockStatusLabel(status: string, t: Translate) {
+  const key = STATUS_KEYS[status]
+  if (key) return t(key)
   if (status === 'Yes (但无法获取区域)')
-    return zh ? '支持，地区未知' : 'Supported, region unknown'
-  if (status === 'Failed (解析错误)')
-    return zh ? '解析失败' : 'Invalid response'
+    return t('skin.helpers.unlock.regionUnknown')
+  if (status === 'Failed (解析错误)') return t('skin.helpers.unlock.parseError')
   const code = /^Failed \(状态码: (.+)\)$/.exec(status)
-  if (code) return zh ? `状态码 ${code[1]}` : `Status code ${code[1]}`
-  if (!zh) return status
+  if (code) return t('skin.helpers.unlock.statusCode', { code: code[1] })
   const request =
     /^Failed \((GraphQL|Cannot extract refresh token): (\d+).*\)$/.exec(status)
-  if (request) {
-    const reason =
-      request[1] === 'GraphQL' ? 'GraphQL 请求失败' : '无法获取刷新令牌'
-    return `${reason} ${request[2]}`
-  }
+  if (request)
+    return request[1] === 'GraphQL'
+      ? t('skin.helpers.unlock.graphqlFailed', { code: request[2] })
+      : t('skin.helpers.unlock.refreshTokenFailed', { code: request[2] })
   const region = /^Failed \(Unknown region status for (.+)\)$/.exec(status)
-  if (region) return `地区状态未知 ${region[1]}`
-  return unlockFailuresZh[status] ?? status
+  if (region)
+    return t('skin.helpers.unlock.regionStatusUnknown', {
+      region: region[1],
+    })
+  return status
 }
 
-export function unlockName(name: string, zh: boolean) {
-  if (zh) return name
-  if (name === '哔哩哔哩大陆') return 'Bilibili Mainland China'
-  if (name === '哔哩哔哩港澳台') return 'Bilibili HK, Macao and Taiwan'
+export function unlockName(name: string, t: Translate) {
+  if (name === '哔哩哔哩大陆') return t('skin.helpers.unlock.bilibiliMainland')
+  if (name === '哔哩哔哩港澳台') return t('skin.helpers.unlock.bilibiliHmt')
   return name
 }
 
-export function unlockRegion(region: string, zh: boolean) {
-  return zh
-    ? region.replace(' (from main page)', '（来自主页）')
-    : region.replace('（即将上线）', ' (coming soon)')
+export function unlockRegion(region: string, t: Translate) {
+  return region
+    .replace(' (from main page)', t('skin.helpers.unlock.fromMainPage'))
+    .replace('（即将上线）', t('skin.helpers.unlock.comingSoon'))
 }

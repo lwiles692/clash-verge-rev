@@ -175,7 +175,7 @@
           "copyEnvType": "複製環境變數類型",
           "startPage": "啟動頁面",
           "startupScript": "啟動指令碼",
-          "skinCenter": "Skin Center",
+          "skinCenter": "面板中心",
           "themeSetting": "主題設定",
           "layoutSetting": "介面設定",
           "misc": "雜項設定",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "面板中心",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "內建面板",
+          "custom": "自訂面板"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "內建",
+          "custom": "自訂",
+          "active": "目前使用中"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "新增面板",
+          "import": "匯入面板",
+          "apply": "套用",
+          "applied": "已啟用",
+          "duplicate": "複製為自訂",
+          "edit": "編輯",
+          "export": "匯出",
+          "delete": "刪除",
+          "editCss": "編輯 CSS",
+          "applying": "切換中",
+          "retry": "重試"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "啟用中的面板為外觀基底，原有「主題設定」的自訂項目會作為局部微調疊加其上。"
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "還沒有自訂面板，可複製內建面板或匯入 JSON 面板包。"
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "預設經典",
+            "description": "Clash Verge Rev 預設外觀"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "暖紙柔光",
+            "description": "溫暖米白底色、柔和圓角卡片與舒適對比"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "清灰精密",
+            "description": "淺色清爽石板灰表面，深色深邃石墨質感"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
+          "id": "面板 ID",
+          "name": "名稱",
+          "description": "簡介",
+          "author": "作者",
+          "version": "版本",
+          "cardRadius": "卡片圓角",
+          "sidebarWidth": "側邊欄寬度",
+          "fontFamily": "字型",
           "layoutPreset": "佈局預設",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "customCss": "自訂 CSS",
+          "primaryColor": "主色",
+          "secondaryColor": "輔色",
+          "primaryText": "主文字色",
+          "secondaryText": "次文字色",
+          "infoColor": "資訊色",
+          "errorColor": "錯誤色",
+          "warningColor": "警告色",
+          "successColor": "成功色",
+          "backgroundColor": "背景色",
+          "surfaceColor": "卡片表面色",
+          "sidebarColor": "側邊欄色",
+          "dividerColor": "分割線色",
+          "selectionColor": "選取色",
+          "scrollerColor": "捲軸色",
+          "windowBorderColor": "視窗邊框色"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "淺色",
+          "dark": "深色"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "新增自訂面板",
+          "titleEdit": "編輯自訂面板",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "編輯面板 CSS"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "小寫字母、數字、- 和 _",
+            "sidebarWidth": "自動",
+            "fontFamily": "系統預設"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
+            "invalidId": "面板 ID 需以小寫字母或數字開頭，僅可包含小寫字母、數字、- 和 _。",
+            "duplicateId": "面板 ID 已存在。",
+            "nameRequired": "請填寫名稱。",
+            "cardRadius": "卡片圓角需為 0 到 32 之間的整數。",
+            "sidebarWidth": "側邊欄寬度需為 160 到 320 之間的整數。",
+            "invalidColor": "顏色需使用 hex（#RRGGBB）、rgb()/rgba() 或 hsl()/hsla() 格式。",
             "layoutPreset": "佈局預設必須是經典、暖紙或冷岩之一。"
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "刪除自訂面板",
+          "message": "確定刪除「{{name}}」嗎？此操作無法復原。",
+          "activeMessage": "確定刪除「{{name}}」嗎？該面板正在使用中，刪除後將自動回退到預設經典。"
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "面板已套用。",
+          "saved": "面板已儲存。",
+          "deleted": "面板已刪除。",
+          "imported": "面板已匯入。",
+          "exported": "面板已匯出。"
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "載入面板失敗。"
         }
       },
       "theme": {

@@ -1,17 +1,15 @@
-import {
-  memo,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { VirtualList } from '@/components/base'
+import { VirtualList, type SearchState } from '@/components/base'
 import { ProviderButton } from '@/components/rule/provider-button'
+import { usePageSearch } from '@/hooks/use-page-search'
 import { useProviderUpdates } from '@/hooks/use-provider-updates'
 import { useAppRefreshers, useRulesData } from '@/providers/app-data-context'
+import { SkinSearchOptions } from '@/skins/shared/skin-search-options'
 import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
+import type { TranslationKey } from '@/types/generated/i18n-keys'
+import { buildRegex, compileStringMatcher } from '@/utils/search-matcher'
 
 import { CsIcon } from './icons'
 import {
@@ -19,17 +17,22 @@ import {
   formatCompactCount,
   ruleBucket,
   ruleTypeLabel,
-  useSurgeChinese,
-  useSurgeText,
 } from './text'
 import { SearchInput, SurgeTopbar } from './ui'
 
 const REFRESH_THROTTLE_MS = 15_000
 
-const behaviorZh = {
-  Classical: '经典规则',
-  Domain: '域名',
-  IpCidr: 'IP 网段',
+type Translate = ReturnType<typeof useTranslation>['t']
+
+const BEHAVIOR_KEYS: Record<string, TranslationKey> = {
+  Classical: 'skin.coolSlate.behavior.classical',
+  Domain: 'skin.coolSlate.behavior.domain',
+  IpCidr: 'skin.coolSlate.behavior.ipCidr',
+}
+
+const behaviorLabel = (behavior: string, t: Translate) => {
+  const key = BEHAVIOR_KEYS[behavior]
+  return key ? t(key) : behavior
 }
 
 interface IndexedRule {
@@ -39,7 +42,6 @@ interface IndexedRule {
   payload: string
   proxy: string
   size: number
-  searchKey: string
 }
 
 const RuleRow = memo(
@@ -49,15 +51,14 @@ const RuleRow = memo(
     payload,
     proxy,
     size,
-    zh,
   }: {
     index: number
     label: string
     payload: string
     proxy: string
     size: number
-    zh: boolean
   }) => {
+    const { t } = useTranslation()
     const isDirect = proxy === 'DIRECT'
     const isReject = proxy === 'REJECT' || proxy === 'REJECT-DROP'
     return (
@@ -77,7 +78,7 @@ const RuleRow = memo(
               proxy
             ) : (
               <>
-                <span className="cs-region-code">{zh ? '策略' : 'POL'}</span>
+                <span className="cs-region-code">POL</span>
                 {proxy || '--'}
               </>
             )}
@@ -85,9 +86,7 @@ const RuleRow = memo(
         </span>
         <span className="cs-rule-text cs-align-right">
           {size > 0
-            ? zh
-              ? `规则集 ${size.toLocaleString()} 条`
-              : `${size.toLocaleString()} rules`
+            ? t('skin.common.ruleCount', { n: size.toLocaleString() })
             : '--'}
         </span>
       </div>
@@ -96,19 +95,31 @@ const RuleRow = memo(
 )
 
 export const Rules = () => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
+  const { t } = useTranslation()
+  const { searchState, match, onSearch } = usePageSearch('rules')
   const pageVisible = useSkinPageVisible()
   const { rules, ruleProviders } = useRulesData()
   const { refreshRules, refreshRuleProviders } = useAppRefreshers()
   const { updating, updateAllProviders } = useProviderUpdates('rule', () =>
     Object.keys(ruleProviders),
   )
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
   const [bucket, setBucket] = useState('all')
   const [policy, setPolicy] = useState('all')
   const lastRefreshRef = useRef(0)
+
+  const applySearch = useCallback(
+    (next: SearchState) => {
+      onSearch(compileStringMatcher(next.text, next).matcher, next)
+    },
+    [onSearch],
+  )
+  const invalidRegex = useMemo(
+    () =>
+      searchState.useRegularExpression &&
+      searchState.text.length > 0 &&
+      !buildRegex(searchState.text, searchState.matchCase ? '' : 'i'),
+    [searchState],
+  )
 
   useEffect(() => {
     if (!pageVisible) return
@@ -141,7 +152,6 @@ export const Rules = () => {
         payload: rule.payload,
         proxy: rule.proxy,
         size: rule.size ?? 0,
-        searchKey: `${label} ${rule.payload} ${rule.proxy}`.toLowerCase(),
       }
     }
 
@@ -159,29 +169,46 @@ export const Rules = () => {
   const activePolicy =
     policy === 'all' || policies.includes(policy) ? policy : 'all'
 
+  const hasSearch = searchState.text.trim() !== ''
+  const hasFilters =
+    activeBucket !== 'all' || activePolicy !== 'all' || hasSearch
+
   const filtered = useMemo(() => {
-    const normalized = deferredQuery.trim().toLowerCase()
-    if (activeBucket === 'all' && activePolicy === 'all' && !normalized) {
-      return indexedRules
-    }
+    if (!hasFilters) return indexedRules
     return indexedRules.filter((entry) => {
       if (activeBucket !== 'all' && entry.bucket !== activeBucket) return false
       if (activePolicy !== 'all' && entry.proxy !== activePolicy) return false
-      if (normalized && !entry.searchKey.includes(normalized)) return false
+      if (
+        hasSearch &&
+        !(match(entry.payload) || match(entry.proxy) || match(entry.label))
+      ) {
+        return false
+      }
       return true
     })
-  }, [activeBucket, activePolicy, deferredQuery, indexedRules])
+  }, [activeBucket, activePolicy, hasFilters, hasSearch, indexedRules, match])
+
+  const resetFilters = () => {
+    setBucket('all')
+    setPolicy('all')
+    applySearch({
+      text: '',
+      matchCase: false,
+      matchWholeWord: false,
+      useRegularExpression: false,
+    })
+  }
 
   const isUpdating = updating.size > 0
 
   return (
     <>
       <SurgeTopbar
-        title={text('分流规则', 'Rules')}
-        meta={text(
-          `${rules.length.toLocaleString()} 条规则 · ${providers.length} 个外部规则集`,
-          `${rules.length.toLocaleString()} rules · ${providers.length} rule providers`,
-        )}
+        title={t('skin.nav.rules')}
+        meta={t('skin.common.rulesSummary', {
+          rules: rules.length.toLocaleString(),
+          providers: providers.length,
+        })}
         monospace
       >
         <ProviderButton />
@@ -195,8 +222,8 @@ export const Rules = () => {
         >
           <CsIcon name="refresh" size={13} strokeWidth={1.9} />
           {isUpdating
-            ? text('更新中...', 'Updating...')
-            : text('更新全部规则集', 'Update providers')}
+            ? t('skin.common.updating')
+            : t('skin.coolSlate.updateProviders')}
         </button>
       </SurgeTopbar>
 
@@ -208,15 +235,19 @@ export const Rules = () => {
                 typeof provider.proxy === 'string' ? provider.proxy : undefined
               const behavior =
                 typeof provider.behavior === 'string'
-                  ? text(behaviorZh[provider.behavior], provider.behavior)
+                  ? behaviorLabel(provider.behavior, t)
                   : provider.behavior.Unknown
               return (
                 <div key={provider.name} className="cs-prov-card">
                   <div style={{ minWidth: 0 }}>
                     <div className="cs-prov-name">{provider.name}</div>
                     <div className="cs-prov-sub">
-                      {provider.ruleCount.toLocaleString()}{' '}
-                      {text('条', 'rules')} · {behavior} ·{' '}
+                      {provider.ruleCount === 1
+                        ? t('skin.common.ruleCountOne')
+                        : t('skin.common.ruleCount', {
+                            n: provider.ruleCount.toLocaleString(),
+                          })}{' '}
+                      · {behavior} ·{' '}
                       {provider.updatedAt
                         ? formatClockTime(provider.updatedAt)
                         : '--'}
@@ -236,21 +267,18 @@ export const Rules = () => {
         <div className="cs-toolbar-inline">
           <div className="cs-toolbar-group cs-rule-filters">
             <SearchInput
-              value={query}
-              onChange={setQuery}
+              value={searchState.text}
+              onChange={(text) => applySearch({ ...searchState, text })}
               width={280}
-              placeholder={text(
-                '搜索域名、IP CIDR、进程或目标策略...',
-                'Search domain, CIDR, process or policy...',
-              )}
+              placeholder={t('skin.coolSlate.searchRules')}
             />
             <select
               className="cs-set-select"
-              aria-label={text('规则类型', 'Rule type')}
+              aria-label={t('skin.coolSlate.ruleType')}
               value={activeBucket}
               onChange={(event) => setBucket(event.target.value)}
             >
-              <option value="all">{text('全部类型', 'All types')}</option>
+              <option value="all">{t('skin.common.ruleTypeAll')}</option>
               {buckets.map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -259,11 +287,11 @@ export const Rules = () => {
             </select>
             <select
               className="cs-set-select"
-              aria-label={text('目标策略', 'Target policy')}
+              aria-label={t('skin.coolSlate.targetPolicy')}
               value={activePolicy}
               onChange={(event) => setPolicy(event.target.value)}
             >
-              <option value="all">{text('全部策略', 'All policies')}</option>
+              <option value="all">{t('skin.common.policyAll')}</option>
               {policies.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -271,23 +299,27 @@ export const Rules = () => {
               ))}
             </select>
           </div>
-          <span className="cs-panel-meta cs-mono">
-            {text(
-              `${formatCompactCount(filtered.length)} 条命中 · 按自上而下顺序匹配`,
-              `${formatCompactCount(filtered.length)} matches · top-down order`,
-            )}
-          </span>
+          <div className="cs-toolbar-group">
+            <SkinSearchOptions
+              searchState={searchState}
+              onChange={applySearch}
+              invalidRegex={invalidRegex}
+            />
+            <span className="cs-panel-meta cs-mono">
+              {t('skin.common.rulesMatched', {
+                n: formatCompactCount(filtered.length),
+              })}
+            </span>
+          </div>
         </div>
 
         <div className="cs-panel cs-panel--fill">
           <div className="cs-vhead cs-rule-cols">
             <span>#</span>
-            <span>{text('规则类型', 'Type')}</span>
-            <span>{text('匹配条件', 'Payload')}</span>
-            <span>{text('目标策略', 'Policy')}</span>
-            <span className="cs-align-right">
-              {text('来源 / 备注', 'Source')}
-            </span>
+            <span>{t('profiles.modals.profileForm.fields.type')}</span>
+            <span>{t('skin.common.colRulePayload')}</span>
+            <span>{t('skin.common.colRulePolicy')}</span>
+            <span className="cs-align-right">{t('skin.common.source')}</span>
           </div>
           {filtered.length > 0 ? (
             <VirtualList
@@ -304,7 +336,6 @@ export const Rules = () => {
                     payload={rule.payload}
                     proxy={rule.proxy}
                     size={rule.size}
-                    zh={zh}
                   />
                 )
               }}
@@ -313,19 +344,22 @@ export const Rules = () => {
           ) : (
             <div className="cs-empty">
               <span className="cs-empty-title">
-                {text('没有匹配的规则', 'No rules match the filter')}
+                {t('skin.common.noRuleMatch')}
               </span>
               <span>
                 {rules.length === 0
-                  ? text(
-                      '内核尚未返回规则列表',
-                      'The core has not returned rules yet',
-                    )
-                  : text(
-                      `共 ${rules.length} 条规则，调整筛选条件后重试`,
-                      `${rules.length} rules loaded, adjust the filter`,
-                    )}
+                  ? t('skin.coolSlate.rulesNotLoaded')
+                  : t('skin.common.rulesLoadedHint', { n: rules.length })}
               </span>
+              {hasFilters && rules.length > 0 ? (
+                <button
+                  type="button"
+                  className="cs-ghost-btn"
+                  onClick={resetFilters}
+                >
+                  {t('skin.common.resetFilters')}
+                </button>
+              ) : null}
             </div>
           )}
         </div>

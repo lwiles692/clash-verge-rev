@@ -175,7 +175,7 @@
           "copyEnvType": "環境変数タイプをコピー",
           "startPage": "起動ページ",
           "startupScript": "起動スクリプト",
-          "skinCenter": "Skin Center",
+          "skinCenter": "スキンセンター",
           "themeSetting": "テーマ設定",
           "layoutSetting": "レイアウト設定",
           "misc": "その他の設定",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "スキンセンター",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "内蔵スキン",
+          "custom": "カスタムスキン"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "内蔵",
+          "custom": "カスタム",
+          "active": "現在使用中"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "新規スキン",
+          "import": "スキンをインポート",
+          "apply": "適用",
+          "applied": "適用中",
+          "duplicate": "カスタムとして複製",
+          "edit": "編集",
+          "export": "エクスポート",
+          "delete": "削除",
+          "editCss": "CSS を編集",
+          "applying": "適用中",
+          "retry": "再試行"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "有効なスキンが外観のベースとなり、「テーマ設定」のカスタム項目はローカル調整としてその上に重ねて適用されます。"
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "カスタムスキンはまだありません。内蔵スキンを複製するか、JSON スキンパッケージをインポートしてください。"
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "クラシック",
+            "description": "Clash Verge Rev の標準デザイン"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "ウォームペーパー",
+            "description": "温かみのあるオフホワイトの背景に、柔らかな角丸カードと落ち着いたコントラスト"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "クールスレート",
+            "description": "ライトでは爽やかなスレートグレー、ダークでは深いグラファイトの質感"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "スキン ID",
+          "name": "名前",
+          "description": "説明",
+          "author": "作者",
+          "version": "バージョン",
+          "cardRadius": "カードの角丸",
+          "sidebarWidth": "サイドバー幅",
+          "fontFamily": "フォント",
+          "layoutPreset": "レイアウトプリセット",
+          "customCss": "カスタム CSS",
+          "primaryColor": "メインカラー",
+          "secondaryColor": "サブカラー",
+          "primaryText": "メインテキスト",
+          "secondaryText": "サブテキスト",
+          "infoColor": "情報カラー",
+          "errorColor": "エラーカラー",
+          "warningColor": "警告カラー",
+          "successColor": "成功カラー",
+          "backgroundColor": "背景色",
+          "surfaceColor": "カード表面色",
+          "sidebarColor": "サイドバー色",
+          "dividerColor": "区切り線色",
+          "selectionColor": "選択色",
+          "scrollerColor": "スクロールバー色",
+          "windowBorderColor": "ウィンドウ枠色"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "ライト",
+          "dark": "ダーク"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "新規カスタムスキン",
+          "titleEdit": "カスタムスキンを編集",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "スキン CSS を編集"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "小文字、数字、-、_",
+            "sidebarWidth": "自動",
+            "fontFamily": "システム既定"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "スキン ID は小文字または数字で始まり、小文字・数字・-・_ のみ使用できます。",
+            "duplicateId": "そのスキン ID はすでに存在します。",
+            "nameRequired": "名前は必須です。",
+            "cardRadius": "カードの角丸は 0〜32 の整数にしてください。",
+            "sidebarWidth": "サイドバー幅は 160〜320 の整数にしてください。",
+            "invalidColor": "色は hex（#RRGGBB）、rgb()/rgba()、hsl()/hsla() のいずれかで指定してください。",
+            "layoutPreset": "レイアウトプリセットはクラシック、ウォームペーパー、クールスレートのいずれかです。"
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "カスタムスキンを削除",
+          "message": "「{{name}}」を削除しますか？元に戻せません。",
+          "activeMessage": "「{{name}}」を削除しますか？このスキンは現在使用中のため、クラシックに戻ります。"
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "スキンを適用しました。",
+          "saved": "スキンを保存しました。",
+          "deleted": "スキンを削除しました。",
+          "imported": "スキンをインポートしました。",
+          "exported": "スキンをエクスポートしました。"
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "スキンの読み込みに失敗しました。"
         }
       },
       "theme": {

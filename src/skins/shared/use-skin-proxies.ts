@@ -4,7 +4,11 @@ import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import { useGroupsDelays } from '@/hooks/use-group-delays'
 import { useProxySelection } from '@/hooks/use-proxy-selection'
 import { useVerge } from '@/hooks/use-verge'
-import { useAppRefreshers, useProxiesData } from '@/providers/app-data-context'
+import {
+  useAppRefreshers,
+  useProxiesData,
+  useRulesData,
+} from '@/providers/app-data-context'
 import delayManager from '@/services/delay'
 import {
   createMemberResolver,
@@ -73,6 +77,7 @@ interface OptimisticSelection {
 export const useSkinProxies = () => {
   const pageVisible = useSkinPageVisible()
   const { proxyView } = useProxiesData(pageVisible)
+  const { rules } = useRulesData()
   const { refreshProxy } = useAppRefreshers()
   const { currentMode, isPending, onChangeMode } = useClashModeController()
   const { verge } = useVerge()
@@ -130,8 +135,8 @@ export const useSkinProxies = () => {
   }, [optimisticSelections, proxyView])
 
   const groups = useMemo<SkinProxyGroup[]>(
-    () => projectSkinProxyGroups(effectiveProxyView, currentMode),
-    [currentMode, effectiveProxyView],
+    () => projectSkinProxyGroups(effectiveProxyView, currentMode, rules),
+    [currentMode, effectiveProxyView, rules],
   )
 
   const isNodeTesting = useCallback(

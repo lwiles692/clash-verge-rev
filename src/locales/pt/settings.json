@@ -175,7 +175,7 @@
           "copyEnvType": "Tipo de Env ao Copiar",
           "startPage": "Página Inicial",
           "startupScript": "Script de Inicialização",
-          "skinCenter": "Skin Center",
+          "skinCenter": "Central de Skins",
           "themeSetting": "Configurações do Tema",
           "layoutSetting": "Configurações de Layout",
           "misc": "Diversos",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "Central de Skins",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "Skins integrados",
+          "custom": "Skins personalizados"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "Integrado",
+          "custom": "Personalizado",
+          "active": "Ativo"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "Novo skin",
+          "import": "Importar skin",
+          "apply": "Aplicar",
+          "applied": "Em uso",
+          "duplicate": "Duplicar como personalizado",
+          "edit": "Editar",
+          "export": "Exportar",
+          "delete": "Excluir",
+          "editCss": "Editar CSS",
+          "applying": "Aplicando",
+          "retry": "Tentar novamente"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "O skin ativo é a base da aparência; as opções personalizadas em Configurações do Tema são aplicadas por cima como ajustes locais."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "Nenhum skin personalizado ainda. Duplique um skin integrado ou importe um pacote de skin JSON."
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "Clássico",
+            "description": "Aparência padrão do Clash Verge Rev"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "Papel quente",
+            "description": "Tela branca quente com cartões de cantos suaves e contraste sereno"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "Ardósia fria",
+            "description": "Superfícies de ardósia nítidas no modo claro e grafite profundo no modo escuro"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "ID do skin",
+          "name": "Nome",
+          "description": "Descrição",
+          "author": "Autor",
+          "version": "Versão",
+          "cardRadius": "Raio do cartão",
+          "sidebarWidth": "Largura da barra lateral",
+          "fontFamily": "Família de fontes",
+          "layoutPreset": "Predefinição de layout",
+          "customCss": "CSS personalizado",
+          "primaryColor": "Cor primária",
+          "secondaryColor": "Cor secundária",
+          "primaryText": "Texto primário",
+          "secondaryText": "Texto secundário",
+          "infoColor": "Cor de informação",
+          "errorColor": "Cor de erro",
+          "warningColor": "Cor de aviso",
+          "successColor": "Cor de sucesso",
+          "backgroundColor": "Cor de fundo",
+          "surfaceColor": "Cor da superfície",
+          "sidebarColor": "Cor da barra lateral",
+          "dividerColor": "Cor do divisor",
+          "selectionColor": "Cor de seleção",
+          "scrollerColor": "Cor da barra de rolagem",
+          "windowBorderColor": "Cor da borda da janela"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "Claro",
+          "dark": "Escuro"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "Novo skin personalizado",
+          "titleEdit": "Editar skin personalizado",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "Editar CSS do skin"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "letras minúsculas, dígitos, - e _",
+            "sidebarWidth": "Automático",
+            "fontFamily": "Padrão do sistema"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "O ID do skin deve começar com uma letra minúscula ou um dígito e conter apenas letras minúsculas, dígitos, - e _.",
+            "duplicateId": "O ID do skin já existe.",
+            "nameRequired": "O nome é obrigatório.",
+            "cardRadius": "O raio do cartão deve ser um número inteiro entre 0 e 32.",
+            "sidebarWidth": "A largura da barra lateral deve ser um número inteiro entre 160 e 320.",
+            "invalidColor": "As cores devem usar valores hex (#RRGGBB) ou rgba().",
+            "layoutPreset": "A predefinição de layout deve ser Classic, Warm Paper ou Cool Slate."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "Excluir skin personalizado",
+          "message": "Excluir \"{{name}}\"? Isso não pode ser desfeito.",
+          "activeMessage": "Excluir \"{{name}}\"? Este skin está ativo e voltará para Clássico."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "Skin aplicado.",
+          "saved": "Skin salvo.",
+          "deleted": "Skin excluído.",
+          "imported": "Skin importado.",
+          "exported": "Skin exportado."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "Falha ao carregar os skins."
         }
       },
       "theme": {

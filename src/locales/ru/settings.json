@@ -175,7 +175,7 @@
           "copyEnvType": "Скопировать тип Env",
           "startPage": "Главная страница",
           "startupScript": "Скрипт запуска",
-          "skinCenter": "Skin Center",
+          "skinCenter": "Центр скинов",
           "themeSetting": "Настройки темы",
           "layoutSetting": "Настройки раскладки",
           "misc": "Расширенные настройки",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "Центр скинов",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "Встроенные скины",
+          "custom": "Пользовательские скины"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "Встроенный",
+          "custom": "Пользовательский",
+          "active": "Активный"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "Новый скин",
+          "import": "Импорт скина",
+          "apply": "Применить",
+          "applied": "Используется",
+          "duplicate": "Дублировать как пользовательский",
+          "edit": "Изменить",
+          "export": "Экспорт",
+          "delete": "Удалить",
+          "editCss": "Изменить CSS",
+          "applying": "Применение",
+          "retry": "Повторить"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "Активный скин служит основой оформления; пользовательские параметры в настройках темы накладываются сверху как локальные правки."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "Пользовательских скинов пока нет. Дублируйте встроенный скин или импортируйте пакет скина в формате JSON."
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "Классический",
+            "description": "Оформление Clash Verge Rev по умолчанию"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "Тёплая бумага",
+            "description": "Тёплый молочный фон, мягкие скруглённые карточки и комфортный контраст"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "Холодный сланец",
+            "description": "Чёткие сланцевые поверхности в светлой теме и глубокий графит в тёмной"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "ID скина",
+          "name": "Название",
+          "description": "Описание",
+          "author": "Автор",
+          "version": "Версия",
+          "cardRadius": "Радиус карточек",
+          "sidebarWidth": "Ширина боковой панели",
+          "fontFamily": "Шрифт",
+          "layoutPreset": "Пресет макета",
+          "customCss": "Пользовательский CSS",
+          "primaryColor": "Основной цвет",
+          "secondaryColor": "Дополнительный цвет",
+          "primaryText": "Основной текст",
+          "secondaryText": "Дополнительный текст",
+          "infoColor": "Цвет информации",
+          "errorColor": "Цвет ошибки",
+          "warningColor": "Цвет предупреждения",
+          "successColor": "Цвет успеха",
+          "backgroundColor": "Цвет фона",
+          "surfaceColor": "Цвет поверхности",
+          "sidebarColor": "Цвет боковой панели",
+          "dividerColor": "Цвет разделителя",
+          "selectionColor": "Цвет выделения",
+          "scrollerColor": "Цвет полосы прокрутки",
+          "windowBorderColor": "Цвет рамки окна"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "Светлая",
+          "dark": "Тёмная"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "Новый пользовательский скин",
+          "titleEdit": "Редактирование пользовательского скина",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "Редактирование CSS скина"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "строчные буквы, цифры, - и _",
+            "sidebarWidth": "Авто",
+            "fontFamily": "Системный шрифт"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "ID скина должен начинаться со строчной буквы или цифры и содержать только строчные буквы, цифры, - и _.",
+            "duplicateId": "ID скина уже существует.",
+            "nameRequired": "Укажите название.",
+            "cardRadius": "Радиус карточек должен быть целым числом от 0 до 32.",
+            "sidebarWidth": "Ширина боковой панели должна быть целым числом от 160 до 320.",
+            "invalidColor": "Цвета должны быть заданы в формате hex (#RRGGBB), rgb()/rgba() или hsl()/hsla().",
+            "layoutPreset": "Пресет макета должен быть «Классический», «Тёплая бумага» или «Холодный сланец»."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "Удалить пользовательский скин",
+          "message": "Удалить «{{name}}»? Это действие необратимо.",
+          "activeMessage": "Удалить «{{name}}»? Этот скин сейчас активен; после удаления будет использован «Классический»."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "Скин применён.",
+          "saved": "Скин сохранён.",
+          "deleted": "Скин удалён.",
+          "imported": "Скин импортирован.",
+          "exported": "Скин экспортирован."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "Не удалось загрузить скины."
         }
       },
       "theme": {

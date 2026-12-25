@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { useProfiles } from '@/hooks/use-profiles'
 import type { UnlockItem } from '@/services/cmds'
@@ -14,8 +15,6 @@ import {
   formatClockTime,
   initialsOf,
   unlockTone,
-  useSurgeChinese,
-  useSurgeText,
   type UnlockTone,
 } from './text'
 import { SurgeTopbar } from './ui'
@@ -32,19 +31,18 @@ const TONE_CLASS: Record<UnlockTone, string> = {
 const UnlockCard = memo(
   ({
     item,
-    zh,
     checking,
     isCheckingAll,
     onRecheck,
   }: {
     item: UnlockItem
-    zh: boolean
     checking: boolean
     isCheckingAll: boolean
     onRecheck: (name: string) => void
   }) => {
+    const { t } = useTranslation()
     const tone = unlockTone(item.status)
-    const name = unlockName(item.name, zh)
+    const name = unlockName(item.name, t)
     return (
       <div className="cs-unlock-card">
         <div className="cs-uc-top">
@@ -57,14 +55,12 @@ const UnlockCard = memo(
               <div className="cs-uc-cat">
                 {item.check_time
                   ? formatClockTime(item.check_time)
-                  : zh
-                    ? '尚未检测'
-                    : 'Not checked'}
+                  : t('skin.coolSlate.notChecked')}
               </div>
             </div>
           </div>
           <span className="cs-region-code">
-            {item.region ? unlockRegion(item.region, zh) : '--'}
+            {item.region ? unlockRegion(item.region, t) : '--'}
           </span>
         </div>
         <div className="cs-uc-bottom">
@@ -72,10 +68,8 @@ const UnlockCard = memo(
             className={`cs-status-badge ${checking ? 'cs-neutral cs-testing' : TONE_CLASS[tone]}`}
           >
             {checking
-              ? zh
-                ? '检测中...'
-                : 'Checking...'
-              : unlockStatusLabel(item.status, zh)}
+              ? t('skin.common.checkingAll')
+              : unlockStatusLabel(item.status, t)}
           </span>
           <button
             type="button"
@@ -83,7 +77,7 @@ const UnlockCard = memo(
             disabled={checking || isCheckingAll}
             onClick={() => onRecheck(item.name)}
           >
-            {zh ? '重测' : 'Retest'}
+            {t('skin.coolSlate.retest')}
           </button>
         </div>
       </div>
@@ -92,8 +86,7 @@ const UnlockCard = memo(
 )
 
 export const Unlock = () => {
-  const text = useSurgeText()
-  const zh = useSurgeChinese()
+  const { t } = useTranslation()
   const { current } = useProfiles()
   const {
     unlockItems,
@@ -145,27 +138,27 @@ export const Unlock = () => {
   const filters: Array<{ key: StatusFilter; label: string; count: number }> = [
     {
       key: 'all',
-      label: text('全部', 'All'),
+      label: t('skin.common.all'),
       count: unlockItems.length,
     },
     {
       key: 'unlocked',
-      label: text('已解锁', 'Unlocked'),
+      label: t('skin.common.unlockStatusOk'),
       count: counts.unlocked,
     },
     {
       key: 'partial',
-      label: text('部分', 'Partial'),
+      label: t('skin.common.unlockStatusWarn'),
       count: counts.partial,
     },
     {
       key: 'failed',
-      label: text('未解锁', 'Blocked'),
+      label: t('skin.helpers.unlock.blocked'),
       count: counts.failed,
     },
     {
       key: 'pending',
-      label: text('待检测', 'Pending'),
+      label: t('tests.statuses.test.pending'),
       count: counts.pending,
     },
   ]
@@ -173,14 +166,11 @@ export const Unlock = () => {
   return (
     <>
       <SurgeTopbar
-        title={text('流媒体解锁', 'Media unlock')}
+        title={t('skin.coolSlate.mediaUnlock')}
         meta={
           current?.name
-            ? text(
-                `当前配置 · ${current.name}`,
-                `Active profile · ${current.name}`,
-              )
-            : text('未选择配置', 'No active profile')
+            ? t('skin.common.activeProfileName', { name: current.name })
+            : t('skin.common.profilesSubtitleEmpty')
         }
         monospace
       >
@@ -196,8 +186,8 @@ export const Unlock = () => {
         >
           <CsIcon name="refresh" size={13} strokeWidth={2} />
           {isCheckingAll
-            ? text('检测中...', 'Checking...')
-            : text('重新检测全部', 'Check all')}
+            ? t('skin.common.checkingAll')
+            : t('skin.coolSlate.checkAll')}
         </button>
       </SurgeTopbar>
 
@@ -206,18 +196,21 @@ export const Unlock = () => {
           <div className="cs-summary-bar">
             <div className="cs-sum-item">
               <span className="cs-sum-label">
-                {text('完整解锁', 'Fully unlocked')}
+                {t('skin.coolSlate.fullyUnlocked')}
               </span>
               <span className="cs-sum-val" style={{ color: 'var(--green)' }}>
                 {counts.unlocked}{' '}
                 <span>
-                  / {unlockItems.length} {text('项', 'items')}
+                  /{' '}
+                  {unlockItems.length === 1
+                    ? t('skin.common.itemCountOne')
+                    : t('skin.common.itemCount', { n: unlockItems.length })}
                 </span>
               </span>
             </div>
             <div className="cs-sum-item">
               <span className="cs-sum-label">
-                {text('部分 / 仅自制剧', 'Partial / originals')}
+                {t('skin.coolSlate.partialOriginals')}
               </span>
               <span className="cs-sum-val" style={{ color: 'var(--amber)' }}>
                 {counts.partial}
@@ -225,7 +218,7 @@ export const Unlock = () => {
             </div>
             <div className="cs-sum-item">
               <span className="cs-sum-label">
-                {text('不支持 / 受限', 'Unsupported / blocked')}
+                {t('skin.coolSlate.unsupportedBlocked')}
               </span>
               <span className="cs-sum-val" style={{ color: 'var(--red)' }}>
                 {counts.failed}
@@ -233,7 +226,7 @@ export const Unlock = () => {
             </div>
             <div className="cs-sum-item">
               <span className="cs-sum-label">
-                {text('最近检测时间', 'Last checked')}
+                {t('skin.common.unlockCheckTime')}
               </span>
               <span
                 className="cs-sum-val"
@@ -260,10 +253,7 @@ export const Unlock = () => {
             ))}
           </div>
           <span className="cs-panel-meta">
-            {text(
-              '按当前分流规则路由测试各平台实际可用地区',
-              'Tests each platform through the active routing rules',
-            )}
+            {t('skin.coolSlate.unlockHelp')}
           </span>
         </div>
 
@@ -273,7 +263,6 @@ export const Unlock = () => {
               <UnlockCard
                 key={item.name}
                 item={item}
-                zh={zh}
                 checking={loadingSet.has(item.name)}
                 isCheckingAll={isCheckingAll}
                 onRecheck={handleRecheck}
@@ -285,18 +274,10 @@ export const Unlock = () => {
             <div className="cs-empty">
               <span className="cs-empty-title">
                 {unlockItems.length === 0
-                  ? text('暂无可检测的服务项目', 'No unlock checks available')
-                  : text(
-                      '当前筛选条件下没有项目',
-                      'No items match the current filter',
-                    )}
+                  ? t('skin.coolSlate.noUnlockChecks')
+                  : t('skin.coolSlate.noUnlockItemsFiltered')}
               </span>
-              <span>
-                {text(
-                  '点击右上角「重新检测全部」开始检测',
-                  'Run “Check all” to start probing services',
-                )}
-              </span>
+              <span>{t('skin.coolSlate.checkAllHint')}</span>
             </div>
           </div>
         )}

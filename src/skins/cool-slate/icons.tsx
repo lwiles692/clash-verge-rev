@@ -21,6 +21,16 @@ export type IconName =
   | 'star'
   | 'terminal'
   | 'cloudUp'
+  | 'sidebar'
+  | 'help'
+  | 'restart'
+  | 'plus'
+  | 'pencil'
+  | 'trash'
+  | 'grip'
+  | 'eyeOff'
+  | 'columns'
+  | 'send'
 
 const ICONS: Record<IconName, ReactNode> = {
   overview: (
@@ -142,6 +152,63 @@ const ICONS: Record<IconName, ReactNode> = {
       <line x1="12" x2="12" y1="3" y2="15" />
     </>
   ),
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9.5 4v16" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9" />
+      <path d="M12 17.2h.01" />
+    </>
+  ),
+  restart: (
+    <>
+      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+      <path d="M3 21v-5h5" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  pencil: (
+    <>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+      <path d="M10 11v6M14 11v6" />
+    </>
+  ),
+  grip: <path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01" />,
+  eyeOff: (
+    <>
+      <path d="M2 2l20 20" />
+      <path d="M6.7 6.7C4.3 8.3 2 12 2 12s3 7 10 7c1.9 0 3.5-.5 4.9-1.3" />
+      <path d="M9.9 5.2C10.6 5.1 11.3 5 12 5c7 0 10 7 10 7s-.8 1.8-2.3 3.5" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </>
+  ),
+  columns: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 4v16" />
+    </>
+  ),
+  send: <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />,
 }
 
 export const CsIcon = ({

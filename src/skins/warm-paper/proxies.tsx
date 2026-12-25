@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { ProviderButton } from '@/components/proxy/provider-button'
 import { ProxyChainButton } from '@/components/proxy/proxy-chain-button'
@@ -13,7 +14,7 @@ import { ProxyGroups } from '@/components/proxy/proxy-groups'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useProfiles } from '@/hooks/use-profiles'
 import { formatLatency, getLatencyTone } from '@/skins/shared/format'
-import { groupTypeZh } from '@/skins/shared/labels'
+import { groupTypeLabel } from '@/skins/shared/labels'
 import {
   isTestableMember,
   selectableGroup,
@@ -26,7 +27,7 @@ import {
 import { VirtualGrid } from '@/skins/shared/virtual-grid'
 import type { ResolvedProxyMember } from '@/types/proxy-view'
 
-import { useWpIsZh, useWpText } from './i18n'
+import { useWpText } from './i18n'
 import {
   EmptyState,
   Icon,
@@ -162,7 +163,6 @@ const NodeCard = memo(
     row,
     isSelected,
     testing,
-    zh,
     testTitle,
     onSelect,
     onTest,
@@ -171,11 +171,15 @@ const NodeCard = memo(
     row: NodeRow
     isSelected: boolean
     testing: boolean
-    zh: boolean
     testTitle: string
     onSelect: (groupName: string, proxyName: string) => void
     onTest: (groupName: string, member: ResolvedProxyMember) => void
   }) => {
+    const { t } = useTranslation()
+    const latencyLabels = {
+      timeout: t('shared.labels.timeout'),
+      error: t('shared.feedback.errors.label'),
+    }
     const delay = testing ? -2 : row.delay
     return (
       <div className={`node-card${isSelected ? ' is-selected' : ''}`}>
@@ -193,10 +197,10 @@ const NodeCard = memo(
         </span>
         <span className="node-card-bottom">
           <span className="node-type">
-            {zh && row.type === 'group'
-              ? '策略组'
-              : zh && row.type === 'unresolved'
-                ? '未解析'
+            {row.type === 'group'
+              ? t('skin.helpers.groupTypes.fallbackType')
+              : row.type === 'unresolved'
+                ? t('skin.common.unresolved')
                 : row.type}
           </span>
           {row.testable ? (
@@ -207,11 +211,11 @@ const NodeCard = memo(
               title={testTitle}
               onClick={() => onTest(groupName, row.member)}
             >
-              {formatLatency(delay, undefined, zh)}
+              {formatLatency(delay, undefined, latencyLabels)}
             </button>
           ) : (
             <span className={latencyClass(delay)}>
-              {formatLatency(delay, undefined, zh)}
+              {formatLatency(delay, undefined, latencyLabels)}
             </span>
           )}
         </span>
@@ -222,7 +226,11 @@ const NodeCard = memo(
 
 const ProxiesView = () => {
   const text = useWpText()
-  const zh = useWpIsZh()
+  const { t } = useTranslation()
+  const latencyLabels = {
+    timeout: t('shared.labels.timeout'),
+    error: t('shared.feedback.errors.label'),
+  }
   const { current: currentProfile } = useProfiles()
   const {
     groups,
@@ -524,7 +532,7 @@ const ProxiesView = () => {
                     ? (delaysByGroup.get(entry.group.name)?.of(nowMember) ?? -1)
                     : -1
                 const subtitle = now
-                  ? `${now} · ${formatLatency(delay, undefined, zh)}`
+                  ? `${now} · ${formatLatency(delay, undefined, latencyLabels)}`
                   : '--'
                 return (
                   <GroupListItem
@@ -574,9 +582,7 @@ const ProxiesView = () => {
                           'tag tag-neutral'
                         }
                       >
-                        {zh
-                          ? groupTypeZh(activeGroup.group.type)
-                          : activeGroup.group.type}
+                        {groupTypeLabel(activeGroup.group.type, t)}
                       </span>
                     </h2>
                     <div className="detail-actions">
@@ -668,7 +674,6 @@ const ProxiesView = () => {
                           row={row}
                           isSelected={activeNow === row.name}
                           testing={isNodeTesting(activeGroupName, row.member)}
-                          zh={zh}
                           testTitle={text.testGroup}
                           onSelect={handleSelectNode}
                           onTest={handleTestNode}
@@ -699,8 +704,10 @@ const ProxiesView = () => {
                 </div>
                 <div className="detail-foot">
                   <span>
-                    {text.nodeCountLabel} {rows.length} /{' '}
-                    {activeGroup.members.length} {text.nodeCountUnit}
+                    {t('skin.common.nodeCountRatio', {
+                      shown: rows.length,
+                      total: activeGroup.members.length,
+                    })}
                   </span>
                   <span>{activeGroup.group.now ?? '--'}</span>
                 </div>

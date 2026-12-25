@@ -175,7 +175,7 @@
           "copyEnvType": "کپی نوع محیط",
           "startPage": "صفحه شروع",
           "startupScript": "اسکریپت راه‌اندازی",
-          "skinCenter": "Skin Center",
+          "skinCenter": "مرکز پوسته",
           "themeSetting": "تنظیمات تم",
           "layoutSetting": "تنظیمات چیدمان",
           "misc": "متفرقه",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "مرکز پوسته",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "پوسته‌های داخلی",
+          "custom": "پوسته‌های سفارشی"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "داخلی",
+          "custom": "سفارشی",
+          "active": "فعال"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "پوستهٔ جدید",
+          "import": "ورود پوسته",
+          "apply": "اعمال",
+          "applied": "در استفاده",
+          "duplicate": "تکثیر به‌عنوان سفارشی",
+          "edit": "ویرایش",
+          "export": "خروجی",
+          "delete": "حذف",
+          "editCss": "ویرایش CSS",
+          "applying": "در حال اعمال",
+          "retry": "تلاش مجدد"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "پوستهٔ فعال پایهٔ ظاهر است؛ گزینه‌های سفارشی در تنظیمات تم به‌عنوان تغییرات محلی روی آن قرار می‌گیرند."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "هنوز پوستهٔ سفارشی ندارید. یک پوستهٔ داخلی را تکثیر کنید یا یک بستهٔ پوستهٔ JSON وارد کنید."
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "کلاسیک",
+            "description": "ظاهر پیش‌فرض Clash Verge Rev"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "کاغذ گرم",
+            "description": "بوم کرم گرم با کارت‌های گرد نرم و کنتراست آرام"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "اسلیت سرد",
+            "description": "سطوح تیز اسلیت در حالت روشن و دقت گرافیت عمیق در حالت تیره"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "شناسهٔ پوسته",
+          "name": "نام",
+          "description": "توضیحات",
+          "author": "نویسنده",
+          "version": "نسخه",
+          "cardRadius": "گردی کارت",
+          "sidebarWidth": "عرض نوار کناری",
+          "fontFamily": "خانوادهٔ فونت",
+          "layoutPreset": "پیش‌تنظیم چیدمان",
+          "customCss": "CSS سفارشی",
+          "primaryColor": "رنگ اصلی",
+          "secondaryColor": "رنگ ثانویه",
+          "primaryText": "متن اصلی",
+          "secondaryText": "متن ثانویه",
+          "infoColor": "رنگ اطلاعات",
+          "errorColor": "رنگ خطا",
+          "warningColor": "رنگ هشدار",
+          "successColor": "رنگ موفقیت",
+          "backgroundColor": "رنگ پس‌زمینه",
+          "surfaceColor": "رنگ سطح",
+          "sidebarColor": "رنگ نوار کناری",
+          "dividerColor": "رنگ جداکننده",
+          "selectionColor": "رنگ انتخاب",
+          "scrollerColor": "رنگ اسکرولر",
+          "windowBorderColor": "رنگ حاشیهٔ پنجره"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "روشن",
+          "dark": "تیره"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "پوستهٔ سفارشی جدید",
+          "titleEdit": "ویرایش پوستهٔ سفارشی",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "ویرایش CSS پوسته"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "حروف کوچک لاتین، ارقام، - و _",
+            "sidebarWidth": "خودکار",
+            "fontFamily": "پیش‌فرض سیستم"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "شناسهٔ پوسته باید با حرف کوچک لاتین یا رقم شروع شود و تنها شامل حروف کوچک لاتین، ارقام، - و _ باشد.",
+            "duplicateId": "شناسهٔ پوسته از قبل وجود دارد.",
+            "nameRequired": "نام الزامی است.",
+            "cardRadius": "گردی کارت باید عددی صحیح بین 0 و 32 باشد.",
+            "sidebarWidth": "عرض نوار کناری باید عددی صحیح بین 160 و 320 باشد.",
+            "invalidColor": "رنگ‌ها باید از مقادیر hex (#RRGGBB)، rgb()/rgba() یا hsl()/hsla() استفاده کنند.",
+            "layoutPreset": "پیش‌تنظیم چیدمان باید کلاسیک، کاغذ گرم یا اسلیت سرد باشد."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "حذف پوستهٔ سفارشی",
+          "message": "«{{name}}» حذف شود؟ این کار قابل بازگشت نیست.",
+          "activeMessage": "«{{name}}» حذف شود؟ این پوسته هم‌اکنون فعال است و به کلاسیک بازمی‌گردد."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "پوسته اعمال شد.",
+          "saved": "پوسته ذخیره شد.",
+          "deleted": "پوسته حذف شد.",
+          "imported": "پوسته وارد شد.",
+          "exported": "پوسته خارج شد."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "بارگذاری پوسته‌ها ناموفق بود."
         }
       },
       "theme": {

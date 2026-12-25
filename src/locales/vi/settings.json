@@ -175,7 +175,7 @@
           "copyEnvType": "Kiểu biến môi trường khi sao chép",
           "startPage": "Trang khởi đầu",
           "startupScript": "Script khởi động",
-          "skinCenter": "Skin Center",
+          "skinCenter": "Trung tâm Skin",
           "themeSetting": "Cài đặt giao diện",
           "layoutSetting": "Cài đặt bố cục",
           "misc": "Khác",
@@ -211,115 +211,115 @@
         }
       },
       "skin": {
-        "title": "Skin Center",
+        "title": "Trung tâm Skin",
         "sections": {
-          "builtin": "Built-in Skins",
-          "custom": "Custom Skins"
+          "builtin": "Skin tích hợp",
+          "custom": "Skin tuỳ chỉnh"
         },
         "badges": {
-          "builtin": "Built-in",
-          "custom": "Custom",
-          "active": "Active"
+          "builtin": "Tích hợp",
+          "custom": "Tuỳ chỉnh",
+          "active": "Đang dùng"
         },
         "actions": {
-          "new": "New Skin",
-          "import": "Import Skin",
-          "apply": "Apply",
-          "applied": "In Use",
-          "duplicate": "Duplicate as Custom",
-          "edit": "Edit",
-          "export": "Export",
-          "delete": "Delete",
-          "editCss": "Edit CSS",
-          "applying": "Applying",
-          "retry": "Retry"
+          "new": "Skin mới",
+          "import": "Nhập skin",
+          "apply": "Áp dụng",
+          "applied": "Đang dùng",
+          "duplicate": "Nhân bản thành tuỳ chỉnh",
+          "edit": "Sửa",
+          "export": "Xuất",
+          "delete": "Xoá",
+          "editCss": "Sửa CSS",
+          "applying": "Đang áp dụng",
+          "retry": "Thử lại"
         },
         "hints": {
-          "themeBase": "The active skin is the appearance base; custom options in Theme Setting layer on top as local tweaks."
+          "themeBase": "Skin đang bật là nền giao diện; các tuỳ chọn riêng trong Cài đặt giao diện sẽ chồng lên như tinh chỉnh cục bộ."
         },
         "empty": {
-          "custom": "No custom skins yet. Duplicate a built-in skin or import a JSON skin package."
+          "custom": "Chưa có skin tuỳ chỉnh nào. Hãy nhân bản một skin tích hợp hoặc nhập gói skin JSON."
         },
         "builtinSkins": {
           "classic": {
-            "name": "Classic",
-            "description": "Default Clash Verge Rev appearance"
+            "name": "Cổ điển",
+            "description": "Giao diện mặc định của Clash Verge Rev"
           },
           "warmPaper": {
-            "name": "Warm Paper",
-            "description": "Warm off-white canvas with soft rounded cards and calm contrast"
+            "name": "Giấy ấm",
+            "description": "Nền trắng ngà ấm cùng thẻ bo góc mềm và độ tương phản dịu"
           },
           "coolSlate": {
-            "name": "Cool Slate",
-            "description": "Crisp slate surfaces in light mode and deep graphite precision in dark mode"
+            "name": "Đá phiến lạnh",
+            "description": "Bề mặt đá phiến sắc nét ở chế độ sáng và graphite sâu ở chế độ tối"
           }
         },
         "fields": {
-          "id": "Skin ID",
-          "name": "Name",
-          "description": "Description",
-          "author": "Author",
-          "version": "Version",
-          "cardRadius": "Card Radius",
-          "sidebarWidth": "Sidebar Width",
-          "fontFamily": "Font Family",
-          "layoutPreset": "Layout Preset",
-          "customCss": "Custom CSS",
-          "primaryColor": "Primary Color",
-          "secondaryColor": "Secondary Color",
-          "primaryText": "Primary Text",
-          "secondaryText": "Secondary Text",
-          "infoColor": "Info Color",
-          "errorColor": "Error Color",
-          "warningColor": "Warning Color",
-          "successColor": "Success Color",
-          "backgroundColor": "Background Color",
-          "surfaceColor": "Surface Color",
-          "sidebarColor": "Sidebar Color",
-          "dividerColor": "Divider Color",
-          "selectionColor": "Selection Color",
-          "scrollerColor": "Scroller Color",
-          "windowBorderColor": "Window Border Color"
+          "id": "ID skin",
+          "name": "Tên",
+          "description": "Mô tả",
+          "author": "Tác giả",
+          "version": "Phiên bản",
+          "cardRadius": "Bo góc thẻ",
+          "sidebarWidth": "Độ rộng thanh bên",
+          "fontFamily": "Họ phông chữ",
+          "layoutPreset": "Bố cục đặt sẵn",
+          "customCss": "CSS tuỳ chỉnh",
+          "primaryColor": "Màu chính",
+          "secondaryColor": "Màu phụ",
+          "primaryText": "Văn bản chính",
+          "secondaryText": "Văn bản phụ",
+          "infoColor": "Màu thông tin",
+          "errorColor": "Màu lỗi",
+          "warningColor": "Màu cảnh báo",
+          "successColor": "Màu thành công",
+          "backgroundColor": "Màu nền",
+          "surfaceColor": "Màu bề mặt",
+          "sidebarColor": "Màu thanh bên",
+          "dividerColor": "Màu đường phân cách",
+          "selectionColor": "Màu vùng chọn",
+          "scrollerColor": "Màu thanh cuộn",
+          "windowBorderColor": "Màu viền cửa sổ"
         },
         "palette": {
-          "light": "Light",
-          "dark": "Dark"
+          "light": "Sáng",
+          "dark": "Tối"
         },
         "editor": {
-          "titleNew": "New Custom Skin",
-          "titleEdit": "Edit Custom Skin",
+          "titleNew": "Skin tuỳ chỉnh mới",
+          "titleEdit": "Sửa skin tuỳ chỉnh",
           "dialogs": {
-            "editCssTitle": "Edit Skin CSS"
+            "editCssTitle": "Sửa CSS của skin"
           },
           "placeholders": {
-            "id": "lowercase letters, digits, - and _",
-            "sidebarWidth": "Auto",
-            "fontFamily": "System default"
+            "id": "chữ cái thường, chữ số, - và _",
+            "sidebarWidth": "Tự động",
+            "fontFamily": "Mặc định của hệ thống"
           },
           "validation": {
-            "invalidId": "Skin ID must start with a lowercase letter or digit and contain only lowercase letters, digits, - and _.",
-            "duplicateId": "Skin ID already exists.",
-            "nameRequired": "Name is required.",
-            "cardRadius": "Card radius must be a whole number between 0 and 32.",
-            "sidebarWidth": "Sidebar width must be a whole number between 160 and 320.",
-            "invalidColor": "Colors must use hex (#RRGGBB) or rgba() values.",
-            "layoutPreset": "Layout preset must be Classic, Warm Paper or Cool Slate."
+            "invalidId": "ID skin phải bắt đầu bằng chữ cái thường hoặc chữ số và chỉ chứa chữ cái thường, chữ số, - và _.",
+            "duplicateId": "ID skin đã tồn tại.",
+            "nameRequired": "Tên là bắt buộc.",
+            "cardRadius": "Bo góc thẻ phải là số nguyên từ 0 đến 32.",
+            "sidebarWidth": "Độ rộng thanh bên phải là số nguyên từ 160 đến 320.",
+            "invalidColor": "Màu phải dùng giá trị hex (#RRGGBB) hoặc rgba().",
+            "layoutPreset": "Bố cục đặt sẵn phải là Classic, Warm Paper hoặc Cool Slate."
           }
         },
         "confirmDelete": {
-          "title": "Delete Custom Skin",
-          "message": "Delete \"{{name}}\"? This cannot be undone.",
-          "activeMessage": "Delete \"{{name}}\"? This skin is currently active and will fall back to Classic."
+          "title": "Xoá skin tuỳ chỉnh",
+          "message": "Xoá \"{{name}}\"? Không thể hoàn tác.",
+          "activeMessage": "Xoá \"{{name}}\"? Skin này đang được dùng và sẽ quay về Cổ điển."
         },
         "notifications": {
-          "applied": "Skin applied.",
-          "saved": "Skin saved.",
-          "deleted": "Skin deleted.",
-          "imported": "Skin imported.",
-          "exported": "Skin exported."
+          "applied": "Đã áp dụng skin.",
+          "saved": "Đã lưu skin.",
+          "deleted": "Đã xoá skin.",
+          "imported": "Đã nhập skin.",
+          "exported": "Đã xuất skin."
         },
         "errors": {
-          "loadFailed": "Failed to load skins."
+          "loadFailed": "Không tải được skin."
         }
       },
       "theme": {

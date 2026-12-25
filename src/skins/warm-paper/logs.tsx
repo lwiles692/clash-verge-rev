@@ -4,19 +4,26 @@ import {
   memo,
   useCallback,
   useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import type { SearchState } from '@/components/base'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useLogData } from '@/hooks/use-log-data'
+import { usePageSearch } from '@/hooks/use-page-search'
 import { openLogsDir } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
-import { LOG_LEVEL_ZH } from '@/skins/shared/labels'
+import { logLevelLabel } from '@/skins/shared/labels'
+import { highlightSearchMatches } from '@/skins/shared/search-highlight'
+import { SkinSearchOptions } from '@/skins/shared/skin-search-options'
 import { useSkinPageVisible } from '@/skins/shared/use-skin-active'
+import { buildRegex, compileStringMatcher } from '@/utils/search-matcher'
 
-import { useWpIsZh, useWpText } from './i18n'
+import { useWpText } from './i18n'
 import { EmptyState, Icon, Modal, PageHeader } from './primitives'
 
 const LEVEL_TAG: Record<string, string> = {
@@ -26,20 +33,28 @@ const LEVEL_TAG: Record<string, string> = {
   error: 'tag tag-red',
 }
 
-const LEVEL_LABEL: Record<string, string> = {
-  debug: 'DEBUG',
-  info: 'INFO',
-  warning: 'WARN',
-  error: 'ERROR',
-}
-
 const SOURCE_PATTERN = /^\[([^\]]+)\]/
 
-const logSource = (payload: string, type: string) =>
-  SOURCE_PATTERN.exec(payload)?.[1] ?? type
+const logSource = (payload: string, fallback: string) =>
+  SOURCE_PATTERN.exec(payload)?.[1] ?? fallback
 
 const logTime = (time?: string) =>
   time && time.length >= 8 ? time.slice(-8) : (time ?? '--')
+
+const renderHighlighted = (payload: string, searchState: SearchState) => {
+  let offset = 0
+  return highlightSearchMatches(payload, searchState).map((segment) => {
+    const key = `${offset}:${segment.match ? 'm' : 't'}`
+    offset += segment.text.length
+    return segment.match ? (
+      <mark key={key} className="wp-search-mark">
+        {segment.text}
+      </mark>
+    ) : (
+      <span key={key}>{segment.text}</span>
+    )
+  })
+}
 
 const LEVEL_ATTR: Record<string, string> = {
   all: 'ALL',
@@ -78,32 +93,33 @@ const LogRowItem = memo(
   ({
     item,
     expanded,
-    zh,
     detailNote,
     copyLabel,
+    searchState,
     onToggleExpand,
     onCopyOne,
   }: {
     item: ILogItem
     expanded: boolean
-    zh: boolean
     detailNote: string
     copyLabel: string
+    searchState: SearchState
     onToggleExpand: (item: ILogItem) => void
     onCopyOne: (payload: string) => void
   }) => {
-    const levelLabel = zh
-      ? (LOG_LEVEL_ZH[item.type] ?? item.type)
-      : (LEVEL_LABEL[item.type] ?? item.type.toUpperCase())
-    const source = logSource(item.payload, zh ? levelLabel : item.type)
+    const { t } = useTranslation()
+    const levelLabel = logLevelLabel(item.type, t)
+    const source = logSource(item.payload, item.type)
 
     return (
       <>
         <div className="log-line">
-          <span className="log-time">{logTime(item.time)}</span>
+          <span className="log-time">
+            {renderHighlighted(logTime(item.time), searchState)}
+          </span>
           <span className="log-level-cell">
             <span className={LEVEL_TAG[item.type] ?? 'tag tag-neutral'}>
-              {levelLabel}
+              {renderHighlighted(levelLabel, searchState)}
             </span>
           </span>
           <span className="log-source-cell">{source}</span>
@@ -114,7 +130,7 @@ const LogRowItem = memo(
               aria-expanded={expanded}
               onClick={() => onToggleExpand(item)}
             >
-              {item.payload}
+              {renderHighlighted(item.payload, searchState)}
             </button>
           </span>
         </div>
@@ -142,39 +158,55 @@ const LogRowItem = memo(
 
 export const Logs = () => {
   const text = useWpText()
-  const zh = useWpIsZh()
+  const { t } = useTranslation()
   const pageVisible = useSkinPageVisible()
   const [clashLog, setClashLog] = useClashLog()
   const { response, clearLogs } = useLogData({ enabled: pageVisible })
   const logData = useMemo(() => response.data ?? [], [response.data])
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
+  const { searchState, match, onSearch } = usePageSearch('logs')
+  const [query, setQuery] = useState(searchState.text)
+  const deferredMatch = useDeferredValue(match)
   const [expandedLog, setExpandedLog] = useState<ILogItem | null>(null)
   const [clearOpen, setClearOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const isNearBottomRef = useRef(true)
 
   const levelFilter = clashLog.logFilter ?? 'all'
   const logOrder = clashLog.logOrder ?? 'asc'
   const logEnabled = clashLog.enable
   const isDescending = logOrder === 'desc'
 
+  const updateSearch = useCallback(
+    (next: SearchState) => {
+      setQuery(next.text)
+      onSearch(compileStringMatcher(next.text, next).matcher, next)
+    },
+    [onSearch],
+  )
+
   const rows = useMemo(() => {
-    const keyword = deferredQuery.trim().toLowerCase()
+    const searching = searchState.text.trim() !== ''
     const filtered =
-      levelFilter === 'all' && !keyword
+      levelFilter === 'all' && !searching
         ? logData
         : logData.filter((item) => {
             if (levelFilter !== 'all' && !item.type.includes(levelFilter)) {
               return false
             }
-            if (!keyword) return true
-            if (item.payload.toLowerCase().includes(keyword)) return true
-            if (item.type.toLowerCase().includes(keyword)) return true
-            return (item.time ?? '').toLowerCase().includes(keyword)
+            if (!searching) return true
+            return (
+              deferredMatch(
+                `${item.time || ''} ${item.type} ${item.payload}`,
+              ) ||
+              deferredMatch(item.payload) ||
+              deferredMatch(item.type) ||
+              deferredMatch(item.time ?? '') ||
+              deferredMatch(logLevelLabel(item.type, t))
+            )
           })
     return isDescending ? filtered.slice().reverse() : filtered
-  }, [deferredQuery, isDescending, levelFilter, logData])
+  }, [deferredMatch, isDescending, levelFilter, logData, searchState.text, t])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -184,21 +216,33 @@ export const Logs = () => {
   })
   const virtualRows = virtualizer.getVirtualItems()
 
+  const latestRow = rows.length > 0 ? rows[rows.length - 1] : null
+
+  // The buffer stops growing at MAX_LOG_NUM, so follow the latest entry too.
+  useEffect(() => {
+    if (isDescending || !latestRow || !isNearBottomRef.current) return
+    virtualizer.scrollToIndex(rows.length - 1, { behavior: 'auto' })
+  }, [isDescending, latestRow, rows.length, virtualizer])
+
   const exportText = useMemo(() => {
     if (!exportOpen) return ''
     return rows
       .map(
         (item) =>
-          `${item.time ?? ''}  [${LEVEL_LABEL[item.type] ?? item.type.toUpperCase()}]  ${item.payload}`,
+          `${item.time ?? ''}  [${logLevelLabel(item.type, t)}]  ${item.payload}`,
       )
       .join('\n')
-  }, [exportOpen, rows])
+  }, [exportOpen, rows, t])
 
-  const filtersActive = levelFilter !== 'all' || query.trim() !== ''
+  const filtersActive = levelFilter !== 'all' || searchState.text.trim() !== ''
   const clearFilters = () => {
     setClashLog((previous) => ({ ...previous, logFilter: 'all' }))
-    setQuery('')
+    updateSearch({ ...searchState, text: '' })
   }
+  const regexInvalid =
+    searchState.useRegularExpression &&
+    searchState.text.length > 0 &&
+    !buildRegex(searchState.text, searchState.matchCase ? '' : 'i')
 
   const handleSelectLevel = useCallback(
     (value: string) => {
@@ -233,11 +277,11 @@ export const Logs = () => {
   )
 
   const levelPills: Array<{ value: string; label: string }> = [
-    { value: 'all', label: text.levelAll },
-    { value: 'debug', label: zh ? LOG_LEVEL_ZH.debug : 'DEBUG' },
-    { value: 'info', label: zh ? LOG_LEVEL_ZH.info : 'INFO' },
-    { value: 'warn', label: zh ? LOG_LEVEL_ZH.warn : 'WARN' },
-    { value: 'err', label: zh ? LOG_LEVEL_ZH.err : 'ERROR' },
+    { value: 'all', label: t('shared.filters.logLevels.all') },
+    { value: 'debug', label: t('shared.filters.logLevels.debug') },
+    { value: 'info', label: t('shared.filters.logLevels.info') },
+    { value: 'warn', label: t('shared.filters.logLevels.warn') },
+    { value: 'err', label: t('shared.filters.logLevels.error') },
   ]
 
   return (
@@ -277,18 +321,24 @@ export const Logs = () => {
       />
       <div className="table-card">
         <div className="table-toolbar">
-          <div className="input-icon-wrap">
+          <div className="input-icon-wrap log-search">
             <Icon name="search" />
             <input
               type="search"
               className="text-input text-input-sm"
-              style={{ inlineSize: 206, blockSize: 30 }}
               value={query}
               placeholder={text.logsSearchPlaceholder}
               aria-label={text.logsSearchPlaceholder}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) =>
+                updateSearch({ ...searchState, text: event.target.value })
+              }
             />
           </div>
+          <SkinSearchOptions
+            searchState={searchState}
+            onChange={updateSearch}
+            invalidRegex={regexInvalid}
+          />
           <fieldset
             aria-label={text.colLogLevel}
             style={{
@@ -367,7 +417,18 @@ export const Logs = () => {
             flexDirection: 'column',
           }}
         >
-          <div className="table-wrap" ref={scrollRef}>
+          <div
+            className="table-wrap"
+            ref={scrollRef}
+            onScroll={(event) => {
+              const element = event.currentTarget
+              isNearBottomRef.current =
+                element.scrollHeight -
+                  element.scrollTop -
+                  element.clientHeight <=
+                20
+            }}
+          >
             <div
               style={{
                 blockSize: virtualizer.getTotalSize(),
@@ -394,9 +455,9 @@ export const Logs = () => {
                     <LogRowItem
                       item={item}
                       expanded={expandedLog === item}
-                      zh={zh}
                       detailNote={text.logDetailNote}
                       copyLabel={text.copyThisLog}
+                      searchState={searchState}
                       onToggleExpand={handleToggleExpand}
                       onCopyOne={handleCopyOne}
                     />

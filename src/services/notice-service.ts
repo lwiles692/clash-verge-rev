@@ -70,6 +70,7 @@ const CODED_ERROR_TRANSLATION_KEYS: Readonly<Record<string, TranslationKey>> = {
   CORE_STOP_FAILED: 'settings.feedback.errors.clash.stopFailed',
   PROFILE_CREATE_FAILED: 'profiles.page.feedback.errors.createFailed',
   PROFILE_DELETE_FAILED: 'profiles.page.feedback.errors.deleteFailed',
+  PROFILE_DELETE_PROTECTED: 'skin.common.deleteProfileActive',
   PROFILE_ENHANCE_FAILED: 'profiles.page.feedback.errors.enhanceFailed',
   PROFILE_IMPORT_FAILED: 'profiles.page.feedback.errors.importFailed',
   PROFILE_OPEN_FAILED: 'profiles.page.feedback.errors.openFailed',
