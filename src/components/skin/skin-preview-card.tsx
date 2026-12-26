@@ -457,12 +457,9 @@ export function SkinPreviewCard({
           variant="caption"
           color="text.secondary"
           sx={{
-            display: '-webkit-box',
+            display: 'block',
             mt: 0.5,
             minHeight: 32,
-            overflow: 'hidden',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
           }}
         >
           {description}

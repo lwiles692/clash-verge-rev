@@ -293,7 +293,12 @@ export const Rules = () => {
           />
           <select
             className="select-input select-input-sm"
-            style={{ inlineSize: 142, blockSize: 28 }}
+            style={{
+              inlineSize: 'auto',
+              minInlineSize: 142,
+              maxInlineSize: '100%',
+              blockSize: 28,
+            }}
             aria-label={text.colRuleType}
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}

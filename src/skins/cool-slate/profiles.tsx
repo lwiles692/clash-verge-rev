@@ -557,7 +557,7 @@ export const Profiles = () => {
         title={t('skin.nav.profiles')}
         meta={
           batchMode
-            ? `${t('profiles.page.batch.summary.selected')} ${selectedIds.size} ${t('profiles.page.batch.summary.items')}`
+            ? undefined
             : t('skin.common.profilesSummary', { n: items.length })
         }
       >

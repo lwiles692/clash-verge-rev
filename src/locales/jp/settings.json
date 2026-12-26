@@ -92,9 +92,9 @@
       }
     },
     "appearance": {
-      "light": "Light",
-      "dark": "Dark",
-      "system": "System"
+      "light": "ライト",
+      "dark": "ダーク",
+      "system": "システム"
     },
     "clash": {
       "title": "Clash設定",
